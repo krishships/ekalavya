@@ -39,6 +39,7 @@ func _ready() -> void:
 	_build_audio()
 
 
+
 func _build_world() -> void:
 	# ground
 	var ground := StaticBody2D.new()
@@ -94,6 +95,9 @@ func _build_player() -> void:
 
 
 func _build_camera() -> void:
+	# Godot's own Camera2D. The Phantom Camera addon is installed in addons/ but
+	# its runtime activation kept erroring in a code-built scene, so it is not
+	# driving the camera yet.
 	camera = Camera2D.new()
 	camera.limit_left = 0
 	camera.limit_right = int(WORLD_W)
@@ -214,7 +218,14 @@ func open_panel(index: int, caption: String) -> void:
 	player.touch_right = false
 	opened_count += 1
 	hud.text = "PANELS %d / 4" % opened_count
-	overlay_label.text = "PANEL %d\n\n%s" % [index + 1, caption]
+	# Dialogue Manager addon supplies the line; the panel script supplies a fallback
+	var text := caption
+	var resource := load("res://dialogue/act1.dialogue")
+	if resource and resource is DialogueResource:
+		var line = await DialogueManager.get_next_dialogue_line(resource, "panel_%d" % (index + 1))
+		if line and line.text != "":
+			text = line.text
+	overlay_label.text = "PANEL %d\n\n%s" % [index + 1, text]
 	overlay.visible = true
 	_sfx.stream = _tap
 	_sfx.play()
