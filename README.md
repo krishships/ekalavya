@@ -1,5 +1,7 @@
 # EKALAVYA
 
+**build 0.2** - main menu and the first manga page, playable in a browser.
+
 A manga-style 2D game about Ekalavya, the Nishada archer of the Mahabharata.
 Built in Godot 4.8 (GL Compatibility renderer).
 
@@ -20,6 +22,21 @@ art replaces the silhouettes later without touching the layout.
 godot --path .                    # opens the game
 godot -e --path .                 # opens the editor
 ```
+
+## Play it in a browser (web export)
+
+The exported build lives in `build/web/` and needs a real HTTP server - opening
+`index.html` from the file system will not work, because browsers block the
+wasm and pck files.
+
+```bash
+godot --headless --path . --export-release "Web" build/web/index.html
+cd build/web && python3 -m http.server 8000     # then open http://localhost:8000
+```
+
+To put it online, upload the contents of `build/web/` to any static host
+(GitHub Pages, itch.io, Netlify). The build uses the **nothreads** web template,
+so it does not need COOP/COEP headers and works on plain GitHub Pages.
 
 Headless checks (no display needed):
 

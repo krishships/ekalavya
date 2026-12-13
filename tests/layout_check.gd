@@ -34,7 +34,7 @@ func _process(_delta: float) -> bool:
 			print("=== MANGA INTRO ===")
 			_check_rects(_intro)
 			var panels: Node = _intro.get_node("Page/Panels")
-			_expect(panels.get_child_count() == 5, "5 panels built")
+			_expect(_count_panels(panels) == 5, "5 panels built")
 			_expect(int(_intro.get("_revealed")) == 1, "only panel 1 visible at start")
 			_click(Vector2(640, 400))
 		8:
@@ -50,6 +50,13 @@ func _process(_delta: float) -> bool:
 			print("=== RESULT: %d failure(s) ===" % _fails)
 			return true
 	return false
+
+
+func _count_panels(box: Node) -> int:
+	var n := 0
+	for row in box.get_children():
+		n += row.get_child_count()
+	return n
 
 
 func _click(pos: Vector2) -> void:

@@ -1,7 +1,7 @@
 extends Control
 ## Main menu. Manga paper, screentone, speed-line burst behind the title.
 
-const BUILD := "build 0.1 - 2026-12-13"
+const BUILD := "build 0.2 - 2026-12-13"
 const MANGA_INTRO := "res://scenes/MangaIntro.tscn"
 
 @onready var title: Label = $Title
@@ -14,6 +14,11 @@ var _toast_timer: float = 0.0
 
 
 func _ready() -> void:
+	# The default font is thin; embolden it so the title reads as a manga logo.
+	var fat := FontVariation.new()
+	fat.base_font = ThemeDB.fallback_font
+	fat.variation_embolden = 1.1
+	title.add_theme_font_override("font", fat)
 	build_label.text = BUILD
 	toast.text = ""
 	for child in menu.get_children():
