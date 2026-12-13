@@ -23,6 +23,8 @@ var _sfx: AudioStreamPlayer
 var _tap: AudioStream
 var _coin: AudioStream
 var _frozen := false
+var rotate_hint: Label
+var rotate_bg: ColorRect
 
 
 func _ready() -> void:
@@ -117,8 +119,25 @@ func _build_hud() -> void:
 	hud.add_theme_font_override("font", font)
 	hud.add_theme_font_size_override("font_size", 10)
 	hud.add_theme_color_override("font_color", Color(0.06, 0.06, 0.07, 1))
-	hud.text = "PANELS 0 / 4"
+	hud.text = "OBJECTIVE: READ THE FOUR PANELS   0 / 4"
 	layer.add_child(hud)
+
+	rotate_bg = ColorRect.new()
+	rotate_bg.set_anchors_preset(Control.PRESET_FULL_RECT)
+	rotate_bg.color = Color(0.949, 0.937, 0.91, 1)
+	rotate_bg.visible = false
+	layer.add_child(rotate_bg)
+
+	rotate_hint = Label.new()
+	rotate_hint.text = "ROTATE YOUR PHONE"
+	rotate_hint.set_anchors_preset(Control.PRESET_FULL_RECT)
+	rotate_hint.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+	rotate_hint.vertical_alignment = VERTICAL_ALIGNMENT_CENTER
+	rotate_hint.add_theme_font_override("font", font)
+	rotate_hint.add_theme_font_size_override("font_size", 14)
+	rotate_hint.add_theme_color_override("font_color", Color(0.06, 0.06, 0.07, 1))
+	rotate_hint.visible = false
+	layer.add_child(rotate_hint)
 
 
 func _build_touch() -> void:
@@ -217,7 +236,7 @@ func open_panel(index: int, caption: String) -> void:
 	player.touch_left = false
 	player.touch_right = false
 	opened_count += 1
-	hud.text = "PANELS %d / 4" % opened_count
+	hud.text = "OBJECTIVE: READ THE FOUR PANELS   %d / 4" % opened_count
 	# Dialogue Manager addon supplies the line; the panel script supplies a fallback
 	var text := caption
 	var resource := load("res://dialogue/act1.dialogue")
@@ -261,17 +280,21 @@ func _unhandled_input(event: InputEvent) -> void:
 func _process(_delta: float) -> void:
 	if player:
 		player.set_physics_process(not _frozen)
+	if rotate_hint:
+		var win := DisplayServer.window_get_size()
+		rotate_hint.visible = win.y > win.x
+		rotate_bg.visible = rotate_hint.visible
 
 
 func _draw() -> void:
 	# paper
 	draw_rect(Rect2(-200, -200, WORLD_W + 400, 900), Color(0.949, 0.937, 0.91, 1), true)
 	# halftone sky
-	for y in range(0, 300, 10):
-		for x in range(0, int(WORLD_W), 10):
+	for y in range(6, 300, 18):
+		for x in range(6, int(WORLD_W), 18):
 			var d := clampf(float(y) / 300.0, 0.0, 1.0)
-			var r := 0.4 + d * 1.5
-			draw_circle(Vector2(x, y), r, Color(0.1, 0.1, 0.12, 0.16))
+			var r := 0.5 + d * 1.6
+			draw_circle(Vector2(x, y), r, Color(0.1, 0.1, 0.12, 0.18))
 	# ground line
 	draw_rect(Rect2(0, GROUND_Y, WORLD_W, 200), Color(0.906, 0.894, 0.867, 1), true)
 	draw_line(Vector2(0, GROUND_Y), Vector2(WORLD_W, GROUND_Y), Color(0.04, 0.04, 0.05, 1), 2.0)

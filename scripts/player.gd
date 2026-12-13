@@ -9,10 +9,10 @@ const CELL := 32
 
 ## row, frame count, frames per second
 const ANIMS := {
-	"idle": [0, 4, 6.0],
-	"run": [2, 8, 12.0],
+	"idle": [0, 4, 8.0],
+	"run": [2, 8, 15.0],
 	"roll": [5, 8, 14.0],
-	"hit": [6, 4, 8.0],
+	"hit": [6, 4, 10.0],
 }
 
 var sprite: Sprite2D
@@ -34,13 +34,15 @@ func _ready() -> void:
 	sprite.region_rect = Rect2(0, 0, CELL, CELL)
 	sprite.position = Vector2(0, -32)
 	sprite.scale = Vector2(2, 2)
+	# the knight art ends 4px above the bottom of its 32px frame
+	sprite.offset = Vector2(0, 4)
 	add_child(sprite)
 
 	var shape := CollisionShape2D.new()
 	var rect := RectangleShape2D.new()
-	rect.size = Vector2(22, 58)
+	rect.size = Vector2(22, 36)
 	shape.shape = rect
-	shape.position = Vector2(0, -29)
+	shape.position = Vector2(0, -18)
 	add_child(shape)
 
 	_sfx = AudioStreamPlayer.new()

@@ -7,6 +7,8 @@ const BUILD := "build 0.4 - 2026-12-13"
 var font: Font
 var _sfx: AudioStreamPlayer
 var _tap: AudioStream
+var rotate: Label
+var rotate_bg: ColorRect
 
 
 func _ready() -> void:
@@ -68,6 +70,25 @@ func _ready() -> void:
 
 	play.grab_focus()
 
+	rotate_bg = ColorRect.new()
+	rotate_bg.set_anchors_preset(Control.PRESET_FULL_RECT)
+	rotate_bg.color = Color(0.949, 0.937, 0.91, 1)
+	rotate_bg.visible = false
+	rotate_bg.z_index = 50
+	add_child(rotate_bg)
+
+	rotate = Label.new()
+	rotate.text = "ROTATE YOUR PHONE"
+	rotate.z_index = 51
+	rotate.set_anchors_preset(Control.PRESET_FULL_RECT)
+	rotate.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+	rotate.vertical_alignment = VERTICAL_ALIGNMENT_CENTER
+	rotate.add_theme_font_override("font", font)
+	rotate.add_theme_font_size_override("font_size", 16)
+	rotate.add_theme_color_override("font_color", Color(0.06, 0.06, 0.07, 1))
+	rotate.visible = false
+	add_child(rotate)
+
 
 func _big_button(text: String, pos: Vector2) -> Button:
 	var b := Button.new()
@@ -93,6 +114,13 @@ func _big_button(text: String, pos: Vector2) -> Button:
 	b.add_theme_color_override("font_focus_color", Color(0.95, 0.94, 0.91, 1))
 	b.add_theme_color_override("font_pressed_color", Color(0.95, 0.94, 0.91, 1))
 	return b
+
+
+func _process(_delta: float) -> void:
+	if rotate:
+		var win := DisplayServer.window_get_size()
+		rotate.visible = win.y > win.x
+		rotate_bg.visible = rotate.visible
 
 
 func _on_play() -> void:
