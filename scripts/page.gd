@@ -8,22 +8,22 @@ const WORLD_W := 3800.0
 ## x, width, caption, platforms as [x, y, width]
 const PANELS := [
 	{
-		"x": 0.0, "w": 860.0,
+		"x": 0.0, "w": 860.0, "top": 30.0, "slant": 26.0,
 		"cap": "ELEVEN DAYS ON THE ROAD. THE GATE IS TALLER THAN THE SKY.",
 		"plats": [[300.0, 232.0, 96.0], [560.0, 196.0, 80.0]],
 	},
 	{
-		"x": 940.0, "w": 880.0,
+		"x": 940.0, "w": 880.0, "top": 64.0, "slant": -30.0,
 		"cap": "\"WE DO NOT TEACH NISHADAS.\" HE DID NOT LOOK UP.",
 		"plats": [[1180.0, 236.0, 110.0], [1460.0, 200.0, 90.0], [1620.0, 248.0, 80.0]],
 	},
 	{
-		"x": 1900.0, "w": 880.0,
+		"x": 1900.0, "w": 880.0, "top": 20.0, "slant": 34.0,
 		"cap": "SO I WILL LEARN IT THE WAY A THIEF LEARNS. IN THE DARK. ALONE.",
 		"plats": [[2140.0, 228.0, 100.0], [2400.0, 190.0, 100.0], [2620.0, 240.0, 90.0]],
 	},
 	{
-		"x": 2860.0, "w": 940.0,
+		"x": 2860.0, "w": 940.0, "top": 50.0, "slant": -18.0,
 		"cap": "THREE MEN AT THE FOREST EDGE. THEY TOOK MY FATHER'S BOW.",
 		"plats": [[3100.0, 236.0, 110.0], [3380.0, 200.0, 100.0], [3560.0, 246.0, 90.0]],
 	},
@@ -225,28 +225,69 @@ func _draw() -> void:
 		var p = PANELS[i]
 		var x := float(p["x"])
 		var w := float(p["w"])
+		var top := float(p["top"])
+		var slant := float(p["slant"])
 		var cap: String = p["cap"]
 
-		# paper inside the panel
-		draw_rect(Rect2(x, 30, w, GROUND_Y - 30), Color(0.98, 0.976, 0.96, 1), true)
-		# halftone corner
-		for gy in range(44, 150, 14):
+		# frame is a slanted quad; the floor stays straight so jumps stay fair
+		var quad := PackedVector2Array([
+			Vector2(x, top),
+			Vector2(x + w, top + slant),
+			Vector2(x + w, GROUND_Y),
+			Vector2(x, GROUND_Y),
+		])
+		draw_colored_polygon(quad, Color(0.98, 0.976, 0.96, 1))
+
+		# halftone band inside the frame
+		var band_top := top + 26.0
+		for gy in range(int(band_top), int(band_top + 96), 14):
 			for gx in range(int(x) + 14, int(x + w) - 14, 14):
-				var d := clampf(float(gy - 30) / 120.0, 0.0, 1.0)
-				draw_circle(Vector2(gx, gy), 0.6 + d * 1.5, Color(0.1, 0.1, 0.12, 0.14))
-		# frame
-		draw_rect(Rect2(x, 30, w, GROUND_Y - 30), Color(0.04, 0.04, 0.05, 1), false, 5.0)
+				var d := clampf(float(gy - band_top) / 96.0, 0.0, 1.0)
+				draw_circle(Vector2(gx, gy + (gx - x) / w * slant), 0.6 + d * 1.5,
+					Color(0.1, 0.1, 0.12, 0.13))
+
+		# border
+		var outline := quad.duplicate()
+		outline.append(quad[0])
+		draw_polyline(outline, Color(0.04, 0.04, 0.05, 1), 5.0, true)
+
 		# panel tab
-		draw_rect(Rect2(x + 12, 40, 74, 15), Color(0.04, 0.04, 0.05, 1), true)
+		draw_rect(Rect2(x + 12, top + 8, 74, 15), Color(0.04, 0.04, 0.05, 1), true)
 		if font:
-			draw_string(font, Vector2(x + 20, 51), "PANEL %d" % (i + 1),
+			draw_string(font, Vector2(x + 20, top + 19), "PANEL %d" % (i + 1),
 				HORIZONTAL_ALIGNMENT_LEFT, -1, 9, Color(0.95, 0.94, 0.91, 1))
-			# caption inside the panel, wrapped
-			var y := 74.0
-			for line in _wrap(cap, w - 40.0, 9):
-				draw_string(font, Vector2(x + 20, y), line, HORIZONTAL_ALIGNMENT_LEFT, -1, 9,
-					Color(0.08, 0.08, 0.1, 0.85))
+			var lines := _wrap(cap, w - 90.0, 9)
+			var bx := x + 20.0
+			var by := top + 36.0
+			var bw := 0.0
+			for line in lines:
+				bw = maxf(bw, font.get_string_size(line, HORIZONTAL_ALIGNMENT_LEFT, -1, 9).x)
+			bw += 26.0
+			var bh := float(lines.size()) * 12.0 + 16.0
+			draw_rect(Rect2(bx, by, bw, bh), Color(1, 1, 1, 1), true)
+			draw_rect(Rect2(bx, by, bw, bh), Color(0.04, 0.04, 0.05, 1), false, 2.5)
+			# tail pointing down-left
+			draw_colored_polygon(PackedVector2Array([
+				Vector2(bx + 26, by + bh),
+				Vector2(bx + 44, by + bh),
+				Vector2(bx + 18, by + bh + 14),
+			]), Color(1, 1, 1, 1))
+			draw_line(Vector2(bx + 26, by + bh), Vector2(bx + 18, by + bh + 14), Color(0.04, 0.04, 0.05, 1), 2.5)
+			draw_line(Vector2(bx + 44, by + bh), Vector2(bx + 18, by + bh + 14), Color(0.04, 0.04, 0.05, 1), 2.5)
+			var y := by + 18.0
+			for line in lines:
+				draw_string(font, Vector2(bx + 13, y), line, HORIZONTAL_ALIGNMENT_LEFT, -1, 9,
+					Color(0.06, 0.06, 0.07, 1))
 				y += 12.0
+
+	# sound effect bursting out of panel 3's frame
+	if font:
+		draw_set_transform(Vector2(1560, 150), -0.18, Vector2(1, 1))
+		draw_string(font, Vector2(-120, 0), "THAK", HORIZONTAL_ALIGNMENT_LEFT, -1, 54,
+			Color(0.04, 0.04, 0.05, 1))
+		draw_string(font, Vector2(-116, -3), "THAK", HORIZONTAL_ALIGNMENT_LEFT, -1, 54,
+			Color(0.98, 0.976, 0.96, 1))
+		draw_set_transform(Vector2(0, 0), 0.0, Vector2(1, 1))
 
 	# gutters between panels: a double rule, like a page gutter
 	for i in range(1, PANELS.size()):
