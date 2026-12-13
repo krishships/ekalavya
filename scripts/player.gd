@@ -1,13 +1,13 @@
 extends CharacterBody2D
-## The knight. Walks, runs, jumps, and animates from the 8x8 sprite sheet.
+## The knight. Walks, runs, jumps. Jump is polled in physics, with a small
+## input buffer and coyote time so it never feels delayed.
 
-const SPEED := 118.0
-const ACCEL := 900.0
+const SPEED := 120.0
+const ACCEL := 1100.0
 const JUMP_V := -318.0
-const GRAVITY := 980.0
+const GRAVITY := 1000.0
 const CELL := 32
 
-## row, frame count, frames per second
 const ANIMS := {
 	"idle": [0, 4, 8.0],
 	"run": [2, 8, 15.0],
@@ -23,8 +23,12 @@ var facing := 1
 var touch_left := false
 var touch_right := false
 var _jump_queued := false
+var _jump_buffer := 0.0
+var _coyote := 0.0
+var _step_t := 0.0
 var _sfx: AudioStreamPlayer
-var _jump_sound: AudioStream
+var _snd_jump: AudioStream
+var _snd_step: AudioStream
 
 
 func _ready() -> void:
@@ -34,7 +38,6 @@ func _ready() -> void:
 	sprite.region_rect = Rect2(0, 0, CELL, CELL)
 	sprite.position = Vector2(0, -32)
 	sprite.scale = Vector2(2, 2)
-	# the knight art ends 4px above the bottom of its 32px frame
 	sprite.offset = Vector2(0, 4)
 	add_child(sprite)
 
@@ -47,25 +50,36 @@ func _ready() -> void:
 
 	_sfx = AudioStreamPlayer.new()
 	add_child(_sfx)
-	_jump_sound = load("res://assets/sounds/jump.wav")
+	_snd_jump = load("res://assets/sounds/jump.wav")
+	_snd_step = load("res://assets/sounds/tap.wav")
 
-	floor_snap_length = 6.0
+	floor_snap_length = 8.0
 	_play("idle")
 
 
 func request_jump() -> void:
-	_jump_queued = true
+	_jump_buffer = 0.14
+
+
+func _play_sound(stream: AudioStream, volume: float, pitch: float) -> void:
+	if stream == null:
+		return
+	_sfx.stream = stream
+	_sfx.volume_db = volume
+	_sfx.pitch_scale = pitch
+	_sfx.play()
 
 
 func _physics_process(delta: float) -> void:
+	# polled here, not queued from _input, so the jump lands on the same tick
+	if Input.is_action_just_pressed("ui_accept"):
+		_jump_buffer = 0.14
+	_jump_buffer = maxf(0.0, _jump_buffer - delta)
+
 	var dir := 0.0
-	if Input.is_action_pressed("ui_right") or touch_right:
+	if Input.is_action_pressed("ui_right") or touch_right or Input.is_key_pressed(KEY_D):
 		dir += 1.0
-	if Input.is_action_pressed("ui_left") or touch_left:
-		dir -= 1.0
-	if Input.is_key_pressed(KEY_D):
-		dir += 1.0
-	if Input.is_key_pressed(KEY_A):
+	if Input.is_action_pressed("ui_left") or touch_left or Input.is_key_pressed(KEY_A):
 		dir -= 1.0
 	dir = clampf(dir, -1.0, 1.0)
 
@@ -74,23 +88,34 @@ func _physics_process(delta: float) -> void:
 		facing = 1 if dir > 0.0 else -1
 		sprite.flip_h = facing < 0
 
-	velocity.y += GRAVITY * delta
 	if is_on_floor():
+		_coyote = 0.10
 		velocity.y = 0.0
-		if _jump_queued:
+		if _jump_buffer > 0.0:
 			velocity.y = JUMP_V
-			if _sfx and _jump_sound:
-				_sfx.stream = _jump_sound
-				_sfx.play()
-	_jump_queued = false
+			_jump_buffer = 0.0
+			_coyote = 0.0
+			_play_sound(_snd_jump, -4.0, randf_range(0.96, 1.06))
+	else:
+		_coyote = maxf(0.0, _coyote - delta)
+		velocity.y += GRAVITY * delta
+		if _jump_buffer > 0.0 and _coyote > 0.0:
+			velocity.y = JUMP_V
+			_jump_buffer = 0.0
+			_coyote = 0.0
+			_play_sound(_snd_jump, -4.0, randf_range(0.96, 1.06))
 
 	move_and_slide()
 
-	# animation state
+	# footsteps
+	if is_on_floor() and absf(velocity.x) > 30.0:
+		_step_t -= delta
+		if _step_t <= 0.0:
+			_step_t = 0.30
+			_play_sound(_snd_step, -22.0, randf_range(0.9, 1.15))
+
 	var want := "idle"
-	if not is_on_floor():
-		want = "run"
-	elif absf(velocity.x) > 8.0:
+	if not is_on_floor() or absf(velocity.x) > 8.0:
 		want = "run"
 	if want != anim:
 		_play(want)
