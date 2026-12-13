@@ -1,17 +1,31 @@
+; Ekalavya - manga page platformer
 config_version=5
 
 [application]
-config/name="Ekalavya Grey-box"
-run/main_scene="res://main.tscn"
-config/features=PackedStringArray("4.3", "GL Compatibility")
+
+config/name="Ekalavya"
+config/description="Walk the manga page. Act I."
+run/main_scene="res://scenes/MainMenu.tscn"
+config/features=PackedStringArray("4.8", "GL Compatibility")
+config/icon="res://icon.svg"
 
 [display]
-window/size/viewport_width=1280
-window/size/viewport_height=720
+
+window/size/viewport_width=640
+window/size/viewport_height=360
+window/size/window_width_override=1280
+window/size/window_height_override=720
 window/stretch/mode="canvas_items"
 window/stretch/aspect="keep"
+window/handheld/orientation=1
+
+[input_devices]
+
+pointing/emulate_mouse_from_touch=true
 
 [rendering]
+
 renderer/rendering_method="gl_compatibility"
 renderer/rendering_method.mobile="gl_compatibility"
-environment/defaults/default_clear_color=Color(0, 0, 0, 1)
+textures/canvas_textures/default_texture_filter=0
+environment/defaults/default_clear_color=Color(0.949, 0.937, 0.91, 1)
