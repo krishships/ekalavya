@@ -40,6 +40,9 @@ var _snd_panel: AudioStream
 var rotate_hint: Label
 var rotate_bg: ColorRect
 var _t := 0.0
+var _cap_lines: Array = []
+var fps_label: Label
+var _fps_t := 0.0
 
 
 func _ready() -> void:
@@ -50,6 +53,8 @@ func _ready() -> void:
 	visited.resize(PANELS.size())
 	visited.fill(false)
 
+	for p in PANELS:
+		_cap_lines.append(_wrap(p["cap"], float(p["w"]) - 90.0, 9))
 	_build_geometry()
 	_build_player()
 	_build_camera()
@@ -123,6 +128,13 @@ func _build_hud() -> void:
 	hud.add_theme_font_size_override("font_size", 10)
 	hud.add_theme_color_override("font_color", Color(0.06, 0.06, 0.07, 1))
 	hud.text = "PANELS READ  0 / 4"
+
+	fps_label = Label.new()
+	fps_label.position = Vector2(8, 20)
+	fps_label.add_theme_font_override("font", font)
+	fps_label.add_theme_font_size_override("font_size", 8)
+	fps_label.add_theme_color_override("font_color", Color(0.45, 0.45, 0.48, 1))
+	layer.add_child(fps_label)
 	layer.add_child(hud)
 
 	rotate_bg = ColorRect.new()
@@ -189,6 +201,10 @@ func _build_audio() -> void:
 
 func _process(delta: float) -> void:
 	_t += delta
+	_fps_t += delta
+	if fps_label and _fps_t > 0.5:
+		_fps_t = 0.0
+		fps_label.text = "%d FPS" % Engine.get_frames_per_second()
 	if rotate_hint:
 		var win := DisplayServer.window_get_size()
 		rotate_hint.visible = win.y > win.x
@@ -209,7 +225,7 @@ func _process(delta: float) -> void:
 					hud.text = "PANELS READ  %d / 4" % n
 					_sfx.stream = _snd_panel
 					_sfx.play()
-		queue_redraw()
+					queue_redraw()
 
 
 func _unhandled_input(event: InputEvent) -> void:
@@ -240,8 +256,8 @@ func _draw() -> void:
 
 		# halftone band inside the frame
 		var band_top := top + 26.0
-		for gy in range(int(band_top), int(band_top + 96), 14):
-			for gx in range(int(x) + 14, int(x + w) - 14, 14):
+		for gy in range(int(band_top), int(band_top + 84), 18):
+			for gx in range(int(x) + 14, int(x + w) - 14, 18):
 				var d := clampf(float(gy - band_top) / 96.0, 0.0, 1.0)
 				draw_circle(Vector2(gx, gy + (gx - x) / w * slant), 0.6 + d * 1.5,
 					Color(0.1, 0.1, 0.12, 0.13))
@@ -256,7 +272,7 @@ func _draw() -> void:
 		if font:
 			draw_string(font, Vector2(x + 20, top + 19), "PANEL %d" % (i + 1),
 				HORIZONTAL_ALIGNMENT_LEFT, -1, 9, Color(0.95, 0.94, 0.91, 1))
-			var lines := _wrap(cap, w - 90.0, 9)
+			var lines: Array = _cap_lines[i]
 			var bx := x + 20.0
 			var by := top + 36.0
 			var bw := 0.0
