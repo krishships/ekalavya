@@ -3,7 +3,7 @@ extends Node2D
 ## the gutters between panels are gaps you have to clear.
 
 const GROUND_Y := 300.0
-const WORLD_W := 5560.0
+const WORLD_W := 7400.0
 ## Act I level: six manga panels, left to right.
 ##   1 plain parkour   2 snow/ice parkour   3 gallery (slimes on ledges)
 ##   4 snow climb      5 chest             6 climb to the bow at the top
@@ -11,37 +11,18 @@ const WORLD_W := 5560.0
 
 ## x, width, caption, platforms as [x, y, width]
 const PANELS := [
-	{
-		"x": 0.0, "w": 880.0, "top": 30.0, "slant": 24.0, "ice": false,
-		"cap": "SIX WALLS BETWEEN HIM AND A BOW. THIS IS THE FIRST.",
-		"plats": [[240.0, 246.0, 110.0], [450.0, 200.0, 90.0], [660.0, 244.0, 100.0]],
-	},
-	{
-		"x": 920.0, "w": 880.0, "top": 64.0, "slant": -28.0, "ice": true,
-		"cap": "SNOW. HIS FEET SLIP, SO HE LEARNS TO LAND EARLY.",
-		"plats": [[1060.0, 244.0, 130.0], [1290.0, 198.0, 110.0], [1520.0, 242.0, 120.0]],
-	},
-	{
-		"x": 1840.0, "w": 880.0, "top": 24.0, "slant": 30.0, "ice": false,
-		"cap": "THE GALLERY. SHOOT THEM BEFORE THEY REACH YOU.",
-		"plats": [[1980.0, 242.0, 110.0], [2200.0, 194.0, 100.0], [2420.0, 238.0, 110.0]],
-	},
-	{
-		"x": 2760.0, "w": 880.0, "top": 58.0, "slant": -22.0, "ice": true,
-		"cap": "BACK INTO THE SNOW, HIGHER THIS TIME.",
-		"plats": [[2900.0, 244.0, 120.0], [3130.0, 196.0, 110.0], [3360.0, 240.0, 120.0]],
-	},
-	{
-		"x": 3680.0, "w": 880.0, "top": 28.0, "slant": 26.0, "ice": false,
-		"cap": "SOMETHING WAS LEFT UP HERE. OPEN IT.",
-		"plats": [[3820.0, 244.0, 110.0], [4040.0, 194.0, 100.0], [4260.0, 238.0, 110.0]],
-	},
-	{
-		"x": 4600.0, "w": 900.0, "top": 60.0, "slant": -26.0, "ice": false,
-		"cap": "THE LAST WALL. THE BOW IS AT THE TOP.",
-		"plats": [[4740.0, 246.0, 120.0], [4960.0, 200.0, 110.0],
-				  [5180.0, 158.0, 110.0], [5400.0, 116.0, 130.0]],
-	},
+	{"x": 0.0,    "w": 1200.0, "top": 30.0, "slant": 24.0,  "ice": false,
+	 "cap": "SIX WALLS BETWEEN HIM AND A BOW. THIS IS THE FIRST."},
+	{"x": 1240.0, "w": 1200.0, "top": 64.0, "slant": -28.0, "ice": true,
+	 "cap": "SNOW. HIS FEET SLIP, SO HE LEARNS TO LAND EARLY."},
+	{"x": 2480.0, "w": 1200.0, "top": 24.0, "slant": 30.0,  "ice": false,
+	 "cap": "THE GALLERY. SOMETHING IS WATCHING FROM THE LEDGES."},
+	{"x": 3720.0, "w": 1200.0, "top": 58.0, "slant": -22.0, "ice": true,
+	 "cap": "BACK INTO THE SNOW, HIGHER THIS TIME."},
+	{"x": 4960.0, "w": 1200.0, "top": 28.0, "slant": 26.0,  "ice": false,
+	 "cap": "SOMETHING WAS LEFT UP HERE. OPEN IT."},
+	{"x": 6200.0, "w": 1200.0, "top": 60.0, "slant": -26.0, "ice": false,
+	 "cap": "THE LAST WALL. THE BOW IS AT THE TOP."},
 ]
 
 var player: CharacterBody2D
@@ -95,23 +76,40 @@ func _ready() -> void:
 	fl.add_child(fade)
 
 
-func _build_geometry() -> void:
-	for p in PANELS:
-		var floor_body := StaticBody2D.new()
-		floor_body.position = Vector2(float(p["x"]) + float(p["w"]) * 0.5, GROUND_Y + 20.0)
-		var fs := CollisionShape2D.new()
-		var fr := RectangleShape2D.new()
-		fr.size = Vector2(float(p["w"]), 40.0)
-		fs.shape = fr
-		floor_body.add_child(fs)
-		add_child(floor_body)
+## height pattern per panel: 13 ledges, each step <= 48px up so it is jumpable
+const LEDGE_Y := [246.0, 198.0, 158.0, 198.0, 246.0, 246.0, 198.0,
+				  158.0, 198.0, 246.0, 246.0, 198.0, 158.0]
 
+
+func _ledge_positions(p: Dictionary) -> Array:
+	var out: Array = []
+	var left := float(p["x"]) + 60.0
+	var usable := float(p["w"]) - 120.0
+	var step := usable / float(LEDGE_Y.size() - 1)
+	for i in LEDGE_Y.size():
+		out.append([left + step * float(i), float(LEDGE_Y[i]), 52.0])
+	return out
+
+
+func _build_geometry() -> void:
+	# one long floor under the whole page
+	var ground := StaticBody2D.new()
+	ground.position = Vector2(WORLD_W * 0.5, GROUND_Y + 20.0)
+	var gshape := CollisionShape2D.new()
+	var grect := RectangleShape2D.new()
+	grect.size = Vector2(WORLD_W, 40.0)
+	gshape.shape = grect
+	ground.add_child(gshape)
+	add_child(ground)
+
+	for p in PANELS:
 		if bool(p["ice"]):
 			ice_zones.append(Rect2(float(p["x"]), GROUND_Y - 70.0, float(p["w"]), 90.0))
 
-		for plat in p["plats"]:
+		for plat in _ledge_positions(p):
 			var body := StaticBody2D.new()
 			body.position = Vector2(plat[0], plat[1])
+			body.add_to_group("platform")
 			var cs := CollisionShape2D.new()
 			var rect := RectangleShape2D.new()
 			rect.size = Vector2(plat[2], 12.0)
@@ -127,15 +125,15 @@ func _build_geometry() -> void:
 			body.add_child(art)
 			add_child(body)
 
-	chest_item = _make_pickup("chest", Vector2(4300, GROUND_Y - 22))
-	bow_item = _make_pickup("bow", Vector2(5460, 116 - 24))
+	chest_item = _make_pickup("chest", Vector2(5020, 246 - 20))
+	bow_item = _make_pickup("bow", Vector2(7310, 158 - 22))
 
-	# slimes that patrol their stretch of floor
-	for e in [[1100.0, 194.0, 1065.0, 1175.0], [2210.0, 188.0, 2205.0, 2290.0],
-			  [3150.0, 190.0, 3135.0, 3235.0], [4990.0, 188.0, 4965.0, 5060.0]]:
+	# slimes sit on ledges, never on the walking path
+	for e in [[1500.0, 194.0, 1460.0, 1580.0], [2900.0, 194.0, 2860.0, 2980.0],
+			  [4300.0, 194.0, 4260.0, 4380.0], [6600.0, 194.0, 6560.0, 6680.0]]:
 		var en := Area2D.new()
 		en.set_script(load("res://scripts/enemy.gd"))
-		en.setup(e[0], GROUND_Y, e[1], e[2])
+		en.setup(e[0], e[1], e[2], e[3])
 		add_child(en)
 		enemies.append(en)
 
