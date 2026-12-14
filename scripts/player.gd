@@ -24,6 +24,7 @@ var touch_left := false
 var touch_right := false
 var _jump_queued := false
 var _jump_buffer := 0.0
+var _jump_held := false
 var _coyote := 0.0
 var _step_t := 0.0
 var _sfx: AudioStreamPlayer
@@ -61,6 +62,12 @@ func request_jump() -> void:
 	_jump_buffer = 0.14
 
 
+func set_jump_held(held: bool) -> void:
+	_jump_held = held
+	if held:
+		_jump_buffer = 0.14
+
+
 func _play_sound(stream: AudioStream, volume: float, pitch: float) -> void:
 	if stream == null:
 		return
@@ -72,8 +79,10 @@ func _play_sound(stream: AudioStream, volume: float, pitch: float) -> void:
 
 func _physics_process(delta: float) -> void:
 	# polled here, not queued from _input, so the jump lands on the same tick
-	if Input.is_action_just_pressed("ui_accept"):
+	if Input.is_action_just_pressed("ui_accept") or Input.is_action_just_pressed("ui_up"):
 		_jump_buffer = 0.14
+	if _jump_held:
+		_jump_buffer = maxf(_jump_buffer, 0.10)
 	_jump_buffer = maxf(0.0, _jump_buffer - delta)
 
 	var dir := 0.0

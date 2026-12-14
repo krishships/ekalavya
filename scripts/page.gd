@@ -42,6 +42,8 @@ var rotate_bg: ColorRect
 var _t := 0.0
 var _cap_lines: Array = []
 var fps_label: Label
+var respawn_x := 90.0
+var fade: ColorRect
 var _fps_t := 0.0
 
 
@@ -61,6 +63,15 @@ func _ready() -> void:
 	_build_hud()
 	_build_touch()
 	_build_audio()
+
+	fade = ColorRect.new()
+	fade.set_anchors_preset(Control.PRESET_FULL_RECT)
+	fade.color = Color(0.949, 0.937, 0.91, 0)
+	fade.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	var fl := CanvasLayer.new()
+	fl.layer = 9
+	add_child(fl)
+	fl.add_child(fade)
 
 
 func _build_geometry() -> void:
@@ -171,7 +182,9 @@ func _build_touch() -> void:
 	var jump := _touch_button("JUMP", Vector2(556, 300), layer)
 	jump.custom_minimum_size = Vector2(70, 44)
 	jump.size = Vector2(70, 44)
-	jump.pressed.connect(func(): player.request_jump())
+	jump.action_mode = BaseButton.ACTION_MODE_BUTTON_PRESS
+	jump.button_down.connect(func(): player.set_jump_held(true))
+	jump.button_up.connect(func(): player.set_jump_held(false))
 
 
 func _touch_button(text: String, pos: Vector2, parent: Node) -> Button:
@@ -183,6 +196,7 @@ func _touch_button(text: String, pos: Vector2, parent: Node) -> Button:
 	b.add_theme_font_override("font", font)
 	b.add_theme_font_size_override("font_size", 12)
 	b.focus_mode = Control.FOCUS_NONE
+	b.action_mode = BaseButton.ACTION_MODE_BUTTON_PRESS
 	b.modulate = Color(1, 1, 1, 0.5)
 	parent.add_child(b)
 	return b
@@ -210,6 +224,11 @@ func _process(delta: float) -> void:
 		rotate_hint.visible = win.y > win.x
 		rotate_bg.visible = rotate_hint.visible
 
+	# fell off the page
+	if player and player.global_position.y > 420.0:
+		_respawn()
+		return
+
 	# which panel is he standing in?
 	if player:
 		var px := player.global_position.x
@@ -222,10 +241,20 @@ func _process(delta: float) -> void:
 					for v in visited:
 						if v:
 							n += 1
+					respawn_x = float(p["x"]) + 60.0
 					hud.text = "PANELS READ  %d / 4" % n
 					_sfx.stream = _snd_panel
 					_sfx.play()
 					queue_redraw()
+
+
+func _respawn() -> void:
+	if fade == null:
+		return
+	fade.color.a = 1.0
+	player.global_position = Vector2(respawn_x, GROUND_Y - 40)
+	player.velocity = Vector2.ZERO
+	create_tween().tween_property(fade, "color:a", 0.0, 0.35)
 
 
 func _unhandled_input(event: InputEvent) -> void:

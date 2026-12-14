@@ -1,7 +1,7 @@
 extends Control
 ## Manga paper menu. Big touch targets, pixel type, halftone behind.
 
-const PAGE := "res://scenes/Page.tscn"
+const PAGE := "res://scenes/Intro.tscn"
 const BUILD := "build 0.4 - 2026-12-13"
 
 var font: Font
