@@ -48,15 +48,22 @@ func _physics_process(delta: float) -> void:
 		dir = -1.0
 	sprite.flip_h = dir < 0.0
 	_t += delta
-	sprite.region_rect = Rect2(int(_t * 6.0) % 4 * 24, 0, 24, 24)
+	# row 0 idle squash, row 1 hop, row 2 hurt
+	var row := 0 if absf(dir) < 0.01 else 1
+	sprite.region_rect = Rect2(int(_t * 6.0) % 4 * 24, row * 24, 24, 24)
 
 
 func die() -> void:
 	if not alive:
 		return
 	alive = false
+	# play the hurt row of the sheet, then fade
+	var i := 0
+	for f in [0, 1, 2, 3]:
+		sprite.region_rect = Rect2(f * 24, 48, 24, 24)
+		await get_tree().create_timer(0.07).timeout
 	var tw := create_tween()
-	tw.tween_property(sprite, "modulate:a", 0.0, 0.25)
+	tw.tween_property(sprite, "modulate:a", 0.0, 0.2)
 	tw.tween_callback(queue_free)
 
 

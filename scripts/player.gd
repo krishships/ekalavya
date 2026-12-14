@@ -7,6 +7,7 @@ signal hurt
 
 const SPEED := 120.0
 const ACCEL := 1100.0
+const ACCEL_ICE := 260.0
 const JUMP_V := -430.0
 const GRAVITY := 1000.0
 const CELL := 32
@@ -33,16 +34,16 @@ var _step_t := 0.0
 var _sfx: AudioStreamPlayer
 var _snd_jump: AudioStream
 var _snd_step: AudioStream
-var bow_tex: Texture2D
+var bow_over: Sprite2D
 var knight_tex: Texture2D
 var _shoot_t := 0.0
 var _hurt_cd := 0.0
+var on_ice := false
 
 
 func _ready() -> void:
 	sprite = Sprite2D.new()
 	knight_tex = load("res://assets/sprites/knight.png")
-	bow_tex = load("res://assets/sprites/knight_bow.png")
 	sprite.texture = knight_tex
 	sprite.region_enabled = true
 	sprite.region_rect = Rect2(0, 0, CELL, CELL)
@@ -58,6 +59,16 @@ func _ready() -> void:
 	shape.position = Vector2(0, -18)
 	add_child(shape)
 
+	bow_over = Sprite2D.new()
+	bow_over.texture = load("res://assets/sprites/bow_overlay.png")
+	bow_over.region_enabled = true
+	bow_over.region_rect = Rect2(0, 0, CELL, CELL)
+	bow_over.position = sprite.position
+	bow_over.scale = sprite.scale
+	bow_over.offset = sprite.offset
+	bow_over.visible = false
+	add_child(bow_over)
+
 	_sfx = AudioStreamPlayer.new()
 	add_child(_sfx)
 	_snd_jump = load("res://assets/sounds/jump.wav")
@@ -71,7 +82,8 @@ func shoot() -> void:
 	if _shoot_t > 0.0:
 		return
 	_shoot_t = 0.4
-	sprite.texture = bow_tex
+	bow_over.visible = true
+	bow_over.flip_h = sprite.flip_h
 	shot_fired.emit(global_position, facing)
 
 
@@ -118,10 +130,11 @@ func _physics_process(delta: float) -> void:
 		dir -= 1.0
 	dir = clampf(dir, -1.0, 1.0)
 
-	velocity.x = move_toward(velocity.x, dir * SPEED, ACCEL * delta)
+	velocity.x = move_toward(velocity.x, dir * SPEED, (ACCEL_ICE if on_ice else ACCEL) * delta)
 	if dir != 0.0:
 		facing = 1 if dir > 0.0 else -1
 		sprite.flip_h = facing < 0
+		bow_over.flip_h = facing < 0
 
 	if is_on_floor():
 		_coyote = 0.10
@@ -159,9 +172,9 @@ func _physics_process(delta: float) -> void:
 	if _shoot_t > 0.0:
 		_shoot_t = maxf(0.0, _shoot_t - delta)
 		var f := clampi(int((0.4 - _shoot_t) / 0.1), 0, 3)
-		sprite.region_rect = Rect2(f * CELL, 0, CELL, CELL)
+		bow_over.region_rect = Rect2(f * CELL, 0, CELL, CELL)
 		if _shoot_t <= 0.0:
-			sprite.texture = knight_tex
+			bow_over.visible = false
 			_play(anim)
 		return
 

@@ -3,29 +3,44 @@ extends Node2D
 ## the gutters between panels are gaps you have to clear.
 
 const GROUND_Y := 300.0
-const WORLD_W := 3800.0
+const WORLD_W := 5560.0
+## Act I level: six manga panels, left to right.
+##   1 plain parkour   2 snow/ice parkour   3 gallery (slimes on ledges)
+##   4 snow climb      5 chest             6 climb to the bow at the top
+## The bow gates shooting: no bow, no arrow.
 
 ## x, width, caption, platforms as [x, y, width]
 const PANELS := [
 	{
-		"x": 0.0, "w": 860.0, "top": 30.0, "slant": 26.0,
-		"cap": "ELEVEN DAYS ON THE ROAD. THE GATE IS TALLER THAN THE SKY.",
-		"plats": [[300.0, 258.0, 96.0], [520.0, 210.0, 80.0]],
+		"x": 0.0, "w": 880.0, "top": 30.0, "slant": 24.0, "ice": false,
+		"cap": "SIX WALLS BETWEEN HIM AND A BOW. THIS IS THE FIRST.",
+		"plats": [[240.0, 246.0, 110.0], [450.0, 200.0, 90.0], [660.0, 244.0, 100.0]],
 	},
 	{
-		"x": 940.0, "w": 880.0, "top": 64.0, "slant": -30.0,
-		"cap": "\"WE DO NOT TEACH NISHADAS.\" HE DID NOT LOOK UP.",
-		"plats": [[1180.0, 256.0, 110.0], [1400.0, 206.0, 90.0], [1600.0, 252.0, 80.0]],
+		"x": 920.0, "w": 880.0, "top": 64.0, "slant": -28.0, "ice": true,
+		"cap": "SNOW. HIS FEET SLIP, SO HE LEARNS TO LAND EARLY.",
+		"plats": [[1060.0, 244.0, 130.0], [1290.0, 198.0, 110.0], [1520.0, 242.0, 120.0]],
 	},
 	{
-		"x": 1900.0, "w": 880.0, "top": 20.0, "slant": 34.0,
-		"cap": "SO I WILL LEARN IT THE WAY A THIEF LEARNS. IN THE DARK. ALONE.",
-		"plats": [[2140.0, 254.0, 100.0], [2380.0, 204.0, 100.0], [2600.0, 250.0, 90.0]],
+		"x": 1840.0, "w": 880.0, "top": 24.0, "slant": 30.0, "ice": false,
+		"cap": "THE GALLERY. SHOOT THEM BEFORE THEY REACH YOU.",
+		"plats": [[1980.0, 242.0, 110.0], [2200.0, 194.0, 100.0], [2420.0, 238.0, 110.0]],
 	},
 	{
-		"x": 2860.0, "w": 940.0, "top": 50.0, "slant": -18.0,
-		"cap": "THREE MEN AT THE FOREST EDGE. THEY TOOK MY FATHER'S BOW.",
-		"plats": [[3100.0, 256.0, 110.0], [3360.0, 206.0, 100.0], [3560.0, 250.0, 90.0]],
+		"x": 2760.0, "w": 880.0, "top": 58.0, "slant": -22.0, "ice": true,
+		"cap": "BACK INTO THE SNOW, HIGHER THIS TIME.",
+		"plats": [[2900.0, 244.0, 120.0], [3130.0, 196.0, 110.0], [3360.0, 240.0, 120.0]],
+	},
+	{
+		"x": 3680.0, "w": 880.0, "top": 28.0, "slant": 26.0, "ice": false,
+		"cap": "SOMETHING WAS LEFT UP HERE. OPEN IT.",
+		"plats": [[3820.0, 244.0, 110.0], [4040.0, 194.0, 100.0], [4260.0, 238.0, 110.0]],
+	},
+	{
+		"x": 4600.0, "w": 900.0, "top": 60.0, "slant": -26.0, "ice": false,
+		"cap": "THE LAST WALL. THE BOW IS AT THE TOP.",
+		"plats": [[4740.0, 246.0, 120.0], [4960.0, 200.0, 110.0],
+				  [5180.0, 158.0, 110.0], [5400.0, 116.0, 130.0]],
 	},
 ]
 
@@ -41,6 +56,11 @@ var rotate_hint: Label
 var _t := 0.0
 var _cap_lines: Array = []
 var enemies: Array = []
+var ice_zones: Array = []
+var has_bow := false
+var chest_opened := false
+var bow_item: Node2D
+var chest_item: Node2D
 var fps_label: Label
 var respawn_x := 90.0
 var fade: ColorRect
@@ -86,6 +106,9 @@ func _build_geometry() -> void:
 		floor_body.add_child(fs)
 		add_child(floor_body)
 
+		if bool(p["ice"]):
+			ice_zones.append(Rect2(float(p["x"]), GROUND_Y - 70.0, float(p["w"]), 90.0))
+
 		for plat in p["plats"]:
 			var body := StaticBody2D.new()
 			body.position = Vector2(plat[0], plat[1])
@@ -99,13 +122,17 @@ func _build_geometry() -> void:
 			art.region_enabled = true
 			art.region_rect = Rect2(0, 0, 32, 8)
 			art.scale = Vector2(float(plat[2]) / 32.0, 1.5)
+			if bool(p["ice"]):
+				art.modulate = Color(0.78, 0.88, 1.0)
 			body.add_child(art)
 			add_child(body)
 
+	chest_item = _make_pickup("chest", Vector2(4300, GROUND_Y - 22))
+	bow_item = _make_pickup("bow", Vector2(5460, 116 - 24))
+
 	# slimes that patrol their stretch of floor
-	for e in [[250.0, 190.0, 380.0], [640.0, 560.0, 800.0], [1180.0, 1050.0, 1330.0],
-			  [1520.0, 1400.0, 1700.0], [2200.0, 2050.0, 2320.0],
-			  [2600.0, 2480.0, 2760.0], [3200.0, 3050.0, 3400.0]]:
+	for e in [[1100.0, 194.0, 1065.0, 1175.0], [2210.0, 188.0, 2205.0, 2290.0],
+			  [3150.0, 190.0, 3135.0, 3235.0], [4990.0, 188.0, 4965.0, 5060.0]]:
 		var en := Area2D.new()
 		en.set_script(load("res://scripts/enemy.gd"))
 		en.setup(e[0], GROUND_Y, e[1], e[2])
@@ -113,12 +140,54 @@ func _build_geometry() -> void:
 		enemies.append(en)
 
 
+func _make_pickup(kind: String, pos: Vector2) -> Area2D:
+	var a := Area2D.new()
+	a.collision_layer = 0
+	a.collision_mask = 1
+	a.position = pos
+	var cs := CollisionShape2D.new()
+	var rect := RectangleShape2D.new()
+	rect.size = Vector2(56, 56)
+	cs.shape = rect
+	a.add_child(cs)
+	var art := Node2D.new()
+	art.set_script(load("res://scripts/pickup_art.gd"))
+	art.set("kind", kind)
+	a.add_child(art)
+	a.body_entered.connect(_on_pickup.bind(kind))
+	add_child(a)
+	return a
+
+
+func _on_pickup(body: Node, kind: String) -> void:
+	if not body.has_method("hit"):
+		return
+	if kind == "chest":
+		if chest_opened:
+			return
+		chest_opened = true
+		_sfx.stream = _snd_panel
+		_sfx.play()
+		if chest_item:
+			chest_item.queue_free()
+		return
+	if kind == "bow":
+		if has_bow:
+			return
+		has_bow = true
+		_sfx.stream = _snd_panel
+		_sfx.play()
+		if bow_item:
+			bow_item.queue_free()
+		hud.text = "PANELS READ  %d / 6   ·   BOW TAKEN" % _read_count()
+
+
 func _build_player() -> void:
 	player = CharacterBody2D.new()
 	player.set_script(load("res://scripts/player.gd"))
 	player.position = Vector2(90, GROUND_Y - 24)
 	player.shot_fired.connect(_on_shot)
-	player.hurt.connect(_respawn)
+	player.hurt.connect(_knock_back)
 	add_child(player)
 
 
@@ -142,7 +211,7 @@ func _build_hud() -> void:
 	hud.add_theme_font_override("font", font)
 	hud.add_theme_font_size_override("font_size", 10)
 	hud.add_theme_color_override("font_color", Color(0.06, 0.06, 0.07, 1))
-	hud.text = "PANELS READ  0 / 4"
+	hud.text = "PANELS READ  0 / 6   ·   NO BOW"
 
 	fps_label = Label.new()
 	fps_label.position = Vector2(8, 20)
@@ -228,6 +297,13 @@ func _process(delta: float) -> void:
 		var win := DisplayServer.window_get_size()
 		rotate_hint.visible = win.y > win.x and _t < 8.0
 
+	if player:
+		player.on_ice = false
+		for z in ice_zones:
+			if z.has_point(player.global_position + Vector2(0, -4)):
+				player.on_ice = true
+				break
+
 	# fell off the page
 	if player and player.global_position.y > 420.0:
 		_respawn()
@@ -246,10 +322,18 @@ func _process(delta: float) -> void:
 						if v:
 							n += 1
 					respawn_x = float(p["x"]) + 60.0
-					hud.text = "PANELS READ  %d / 4" % n
+					hud.text = "PANELS READ  %d / 6   ·   %s" % [n, "BOW" if has_bow else "NO BOW"]
 					_sfx.stream = _snd_panel
 					_sfx.play()
 					queue_redraw()
+
+
+func _read_count() -> int:
+	var n := 0
+	for v in visited:
+		if v:
+			n += 1
+	return n
 
 
 func _on_shot(from: Vector2, dir: int) -> void:
@@ -270,6 +354,12 @@ func _on_shot(from: Vector2, dir: int) -> void:
 		best.die()
 
 
+func _knock_back() -> void:
+	if player == null:
+		return
+	player.velocity = Vector2(-120.0 * float(player.facing), -190.0)
+
+
 func _respawn() -> void:
 	if fade == null:
 		return
@@ -281,7 +371,7 @@ func _respawn() -> void:
 
 func _unhandled_input(event: InputEvent) -> void:
 	if event is InputEventKey and event.pressed and not event.echo and event.keycode == KEY_X:
-		if player:
+		if player and has_bow:
 			player.shoot()
 		return
 	if event is InputEventKey and event.pressed and not event.echo and event.keycode == KEY_ESCAPE:
