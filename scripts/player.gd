@@ -1,10 +1,13 @@
 extends CharacterBody2D
+
+signal shot_fired(from: Vector2, dir: int)
+signal hurt
 ## The knight. Walks, runs, jumps. Jump is polled in physics, with a small
 ## input buffer and coyote time so it never feels delayed.
 
 const SPEED := 120.0
 const ACCEL := 1100.0
-const JUMP_V := -318.0
+const JUMP_V := -430.0
 const GRAVITY := 1000.0
 const CELL := 32
 
@@ -33,6 +36,7 @@ var _snd_step: AudioStream
 var bow_tex: Texture2D
 var knight_tex: Texture2D
 var _shoot_t := 0.0
+var _hurt_cd := 0.0
 
 
 func _ready() -> void:
@@ -68,6 +72,14 @@ func shoot() -> void:
 		return
 	_shoot_t = 0.4
 	sprite.texture = bow_tex
+	shot_fired.emit(global_position, facing)
+
+
+func hit() -> void:
+	if _hurt_cd > 0.0:
+		return
+	_hurt_cd = 1.0
+	hurt.emit()
 
 
 func request_jump() -> void:
@@ -90,10 +102,12 @@ func _play_sound(stream: AudioStream, volume: float, pitch: float) -> void:
 
 
 func _physics_process(delta: float) -> void:
+	_hurt_cd = maxf(0.0, _hurt_cd - delta)
 	# polled here, not queued from _input, so the jump lands on the same tick
+	# jump fires on press, and keeps firing while the key or button is held
 	if Input.is_action_just_pressed("ui_accept") or Input.is_action_just_pressed("ui_up"):
 		_jump_buffer = 0.14
-	if _jump_held:
+	if _jump_held or Input.is_action_pressed("ui_accept") or Input.is_action_pressed("ui_up"):
 		_jump_buffer = maxf(_jump_buffer, 0.10)
 	_jump_buffer = maxf(0.0, _jump_buffer - delta)
 

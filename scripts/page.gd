@@ -10,22 +10,22 @@ const PANELS := [
 	{
 		"x": 0.0, "w": 860.0, "top": 30.0, "slant": 26.0,
 		"cap": "ELEVEN DAYS ON THE ROAD. THE GATE IS TALLER THAN THE SKY.",
-		"plats": [[300.0, 232.0, 96.0], [560.0, 196.0, 80.0]],
+		"plats": [[300.0, 258.0, 96.0], [520.0, 210.0, 80.0]],
 	},
 	{
 		"x": 940.0, "w": 880.0, "top": 64.0, "slant": -30.0,
 		"cap": "\"WE DO NOT TEACH NISHADAS.\" HE DID NOT LOOK UP.",
-		"plats": [[1180.0, 236.0, 110.0], [1460.0, 200.0, 90.0], [1620.0, 248.0, 80.0]],
+		"plats": [[1180.0, 256.0, 110.0], [1400.0, 206.0, 90.0], [1600.0, 252.0, 80.0]],
 	},
 	{
 		"x": 1900.0, "w": 880.0, "top": 20.0, "slant": 34.0,
 		"cap": "SO I WILL LEARN IT THE WAY A THIEF LEARNS. IN THE DARK. ALONE.",
-		"plats": [[2140.0, 228.0, 100.0], [2400.0, 190.0, 100.0], [2620.0, 240.0, 90.0]],
+		"plats": [[2140.0, 254.0, 100.0], [2380.0, 204.0, 100.0], [2600.0, 250.0, 90.0]],
 	},
 	{
 		"x": 2860.0, "w": 940.0, "top": 50.0, "slant": -18.0,
 		"cap": "THREE MEN AT THE FOREST EDGE. THEY TOOK MY FATHER'S BOW.",
-		"plats": [[3100.0, 236.0, 110.0], [3380.0, 200.0, 100.0], [3560.0, 246.0, 90.0]],
+		"plats": [[3100.0, 256.0, 110.0], [3360.0, 206.0, 100.0], [3560.0, 250.0, 90.0]],
 	},
 ]
 
@@ -38,9 +38,9 @@ var _music: AudioStreamPlayer
 var _sfx: AudioStreamPlayer
 var _snd_panel: AudioStream
 var rotate_hint: Label
-var rotate_bg: ColorRect
 var _t := 0.0
 var _cap_lines: Array = []
+var enemies: Array = []
 var fps_label: Label
 var respawn_x := 90.0
 var fade: ColorRect
@@ -58,6 +58,7 @@ func _ready() -> void:
 	for p in PANELS:
 		_cap_lines.append(_wrap(p["cap"], float(p["w"]) - 90.0, 9))
 	_build_geometry()
+
 	_build_player()
 	_build_camera()
 	_build_hud()
@@ -101,20 +102,23 @@ func _build_geometry() -> void:
 			body.add_child(art)
 			add_child(body)
 
-	# slimes sitting on the page as hazards-in-waiting
-	for sx in [700.0, 1760.0, 2700.0, 3500.0]:
-		var s := Sprite2D.new()
-		s.texture = load("res://assets/sprites/slime_green.png")
-		s.region_enabled = true
-		s.region_rect = Rect2(0, 0, 24, 24)
-		s.position = Vector2(sx, GROUND_Y - 12)
-		add_child(s)
+	# slimes that patrol their stretch of floor
+	for e in [[250.0, 190.0, 380.0], [640.0, 560.0, 800.0], [1180.0, 1050.0, 1330.0],
+			  [1520.0, 1400.0, 1700.0], [2200.0, 2050.0, 2320.0],
+			  [2600.0, 2480.0, 2760.0], [3200.0, 3050.0, 3400.0]]:
+		var en := Area2D.new()
+		en.set_script(load("res://scripts/enemy.gd"))
+		en.setup(e[0], GROUND_Y, e[1], e[2])
+		add_child(en)
+		enemies.append(en)
 
 
 func _build_player() -> void:
 	player = CharacterBody2D.new()
 	player.set_script(load("res://scripts/player.gd"))
 	player.position = Vector2(90, GROUND_Y - 24)
+	player.shot_fired.connect(_on_shot)
+	player.hurt.connect(_respawn)
 	add_child(player)
 
 
@@ -148,17 +152,12 @@ func _build_hud() -> void:
 	layer.add_child(fps_label)
 	layer.add_child(hud)
 
-	rotate_bg = ColorRect.new()
-	rotate_bg.set_anchors_preset(Control.PRESET_FULL_RECT)
-	rotate_bg.color = Color(0.949, 0.937, 0.91, 1)
-	rotate_bg.visible = false
-	layer.add_child(rotate_bg)
-
 	rotate_hint = Label.new()
-	rotate_hint.text = "ROTATE YOUR PHONE"
-	rotate_hint.set_anchors_preset(Control.PRESET_FULL_RECT)
+	rotate_hint.text = "BEST IN LANDSCAPE - ROTATE YOUR PHONE"
+	rotate_hint.position = Vector2(0, 330)
+	rotate_hint.size = Vector2(640, 14)
 	rotate_hint.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
-	rotate_hint.vertical_alignment = VERTICAL_ALIGNMENT_CENTER
+	rotate_hint.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	rotate_hint.add_theme_font_override("font", font)
 	rotate_hint.add_theme_font_size_override("font_size", 14)
 	rotate_hint.add_theme_color_override("font_color", Color(0.06, 0.06, 0.07, 1))
@@ -227,8 +226,7 @@ func _process(delta: float) -> void:
 		fps_label.text = "%d FPS" % Engine.get_frames_per_second()
 	if rotate_hint:
 		var win := DisplayServer.window_get_size()
-		rotate_hint.visible = win.y > win.x
-		rotate_bg.visible = rotate_hint.visible
+		rotate_hint.visible = win.y > win.x and _t < 8.0
 
 	# fell off the page
 	if player and player.global_position.y > 420.0:
@@ -252,6 +250,24 @@ func _process(delta: float) -> void:
 					_sfx.stream = _snd_panel
 					_sfx.play()
 					queue_redraw()
+
+
+func _on_shot(from: Vector2, dir: int) -> void:
+	var best: Node = null
+	var best_d := 340.0
+	for e in enemies:
+		if not is_instance_valid(e) or not e.alive:
+			continue
+		var dx: float = e.global_position.x - from.x
+		if signf(dx) != float(dir):
+			continue
+		if absf(e.global_position.y - from.y) > 60.0:
+			continue
+		if absf(dx) < best_d:
+			best_d = absf(dx)
+			best = e
+	if best:
+		best.die()
 
 
 func _respawn() -> void:
