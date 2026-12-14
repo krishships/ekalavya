@@ -30,11 +30,16 @@ var _step_t := 0.0
 var _sfx: AudioStreamPlayer
 var _snd_jump: AudioStream
 var _snd_step: AudioStream
+var bow_tex: Texture2D
+var knight_tex: Texture2D
+var _shoot_t := 0.0
 
 
 func _ready() -> void:
 	sprite = Sprite2D.new()
-	sprite.texture = load("res://assets/sprites/knight.png")
+	knight_tex = load("res://assets/sprites/knight.png")
+	bow_tex = load("res://assets/sprites/knight_bow.png")
+	sprite.texture = knight_tex
 	sprite.region_enabled = true
 	sprite.region_rect = Rect2(0, 0, CELL, CELL)
 	sprite.position = Vector2(0, -32)
@@ -56,6 +61,13 @@ func _ready() -> void:
 
 	floor_snap_length = 8.0
 	_play("idle")
+
+
+func shoot() -> void:
+	if _shoot_t > 0.0:
+		return
+	_shoot_t = 0.4
+	sprite.texture = bow_tex
 
 
 func request_jump() -> void:
@@ -128,6 +140,16 @@ func _physics_process(delta: float) -> void:
 		want = "run"
 	if want != anim:
 		_play(want)
+
+	# bow animation overrides the walk cycle for 0.4s
+	if _shoot_t > 0.0:
+		_shoot_t = maxf(0.0, _shoot_t - delta)
+		var f := clampi(int((0.4 - _shoot_t) / 0.1), 0, 3)
+		sprite.region_rect = Rect2(f * CELL, 0, CELL, CELL)
+		if _shoot_t <= 0.0:
+			sprite.texture = knight_tex
+			_play(anim)
+		return
 
 	frame_t += delta
 	var data: Array = ANIMS[anim]

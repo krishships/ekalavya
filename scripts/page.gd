@@ -179,6 +179,12 @@ func _build_touch() -> void:
 	right.button_down.connect(func(): player.touch_right = true)
 	right.button_up.connect(func(): player.touch_right = false)
 
+	var shoot_btn := _touch_button("SHOOT", Vector2(484, 300), layer)
+	shoot_btn.custom_minimum_size = Vector2(66, 44)
+	shoot_btn.size = Vector2(66, 44)
+	shoot_btn.action_mode = BaseButton.ACTION_MODE_BUTTON_PRESS
+	shoot_btn.pressed.connect(func(): player.shoot())
+
 	var jump := _touch_button("JUMP", Vector2(556, 300), layer)
 	jump.custom_minimum_size = Vector2(70, 44)
 	jump.size = Vector2(70, 44)
@@ -258,6 +264,10 @@ func _respawn() -> void:
 
 
 func _unhandled_input(event: InputEvent) -> void:
+	if event is InputEventKey and event.pressed and not event.echo and event.keycode == KEY_X:
+		if player:
+			player.shoot()
+		return
 	if event is InputEventKey and event.pressed and not event.echo and event.keycode == KEY_ESCAPE:
 		get_tree().change_scene_to_file("res://scenes/MainMenu.tscn")
 
