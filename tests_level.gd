@@ -1,13 +1,11 @@
 extends SceneTree
-## Reachability audit for Act I.
+## Reachability audit for Act I, now that the page is two dimensional.
 ##   godot --headless --path . --script tests_level.gd
-## Simulates the jump envelope (JUMP_V 430, GRAVITY 1000, SPEED 132) and walks
-## the ledge graph from the floor, so an unreachable ledge shows up here before
-## it shows up in someone's hands.
+## Walk the platform graph from the panel he starts in: a jump reaches up to
+## 86 px higher and 88 px across, and a drop reaches anything below it.
 
-const MAX_RISE := 86.0      # usable height of a jump
-const MAX_GAP := 88.0       # horizontal gap that can be cleared between edges
-const GROUND_Y := 300.0
+const MAX_RISE := 86.0
+const MAX_GAP := 88.0
 
 var page: Node
 var frames := 0
@@ -29,16 +27,19 @@ func _process(_delta: float) -> bool:
 func _audit() -> void:
 	var plats: Array = []
 	for n in get_nodes_in_group("platform"):
-		plats.append({
-			"pos": n.global_position,
-			"w": float(n.get_meta("w", 64.0)),
-		})
+		plats.append({"pos": n.global_position, "w": float(n.get_meta("w", 64.0))})
 	print("platforms: ", plats.size())
 
-	var reach: Array = []
+	# start from the floor he spawns on
+	var start: Dictionary = {}
+	var sp: Vector2 = page.get("player").global_position
+	var best := 9999.0
 	for p in plats:
-		if GROUND_Y - p["pos"].y <= MAX_RISE:
-			reach.append(p)
+		var d: float = absf(p["pos"].x - sp.x) + absf(p["pos"].y - sp.y)
+		if d < best:
+			best = d
+			start = p
+	var reach: Array = [start]
 
 	var changed := true
 	while changed:
@@ -49,7 +50,11 @@ func _audit() -> void:
 			for r in reach:
 				var gap: float = absf(p["pos"].x - r["pos"].x) - (p["w"] + r["w"]) * 0.5
 				var rise: float = r["pos"].y - p["pos"].y
-				if gap <= MAX_GAP and rise <= MAX_RISE:
+				var jump: bool = gap <= MAX_GAP and rise <= MAX_RISE
+				# a drop: the platform is below and the two overlap horizontally
+				var overlap: float = (p["w"] + r["w"]) * 0.5 - absf(p["pos"].x - r["pos"].x)
+				var drop: bool = p["pos"].y > r["pos"].y and overlap > 0.0
+				if jump or drop:
 					reach.append(p)
 					changed = true
 					break
@@ -58,25 +63,20 @@ func _audit() -> void:
 	for p in plats:
 		if not (p in reach):
 			unreachable.append(p)
-
 	print("reachable: ", reach.size(), "   unreachable: ", unreachable.size())
 	for u in unreachable:
-		print("  UNREACHABLE ledge at ", u["pos"])
+		print("  UNREACHABLE at ", u["pos"])
 
-	var panels: Array = page.get("PANELS")
-	for i in panels.size():
-		var pnl: Dictionary = panels[i]
-		var x0 := float(pnl["x"])
-		var x1 := x0 + float(pnl["w"])
+	for i in 6:
+		var r: Rect2 = page.panel_rect(i)
 		var total := 0
 		var ok := 0
 		for p in plats:
-			if p["pos"].x >= x0 and p["pos"].x <= x1:
+			if r.has_point(p["pos"]):
 				total += 1
 				if p in reach:
 					ok += 1
-		print("panel %d  %s  x %.0f-%.0f  ledges %d  reachable %d"
-			% [i + 1, pnl["name"], x0, x1, total, ok])
+		print("panel %d  %-18s  platforms %d  reachable %d" % [i + 1, page.PANELS[i]["name"], total, ok])
 
 	for kind in ["chest", "bow"]:
 		var found := false
@@ -86,16 +86,14 @@ func _audit() -> void:
 					var k = c.get("kind")
 					if k != null and String(k) == kind:
 						var p: Vector2 = n.global_position
-						var best := 9999.0
+						var near := 9999.0
 						for rr in reach:
-							best = minf(best, absf(p.x - rr["pos"].x) + absf(p.y - rr["pos"].y))
-						print("%s at %s   nearest reachable ledge %.0f px away" % [kind, p, best])
+							near = minf(near, absf(p.x - rr["pos"].x) + absf(p.y - rr["pos"].y))
+						print("%s at %s   nearest reachable platform %.0f px away" % [kind, p, near])
 						found = true
 		if not found:
 			print(kind, ": NOT FOUND")
 
-	# the player and the map overlay must exist
-	var has_player: bool = page.get("player") != null
-	var has_map: bool = page.get("_map") != null
-	print("player: ", has_player, "   map overlay: ", has_map)
-	print("enemies: ", page.get("enemies").size())
+	print("player: ", page.get("player") != null, "   map: ", page.get("_map") != null,
+		"   enemies: ", page.get("enemies").size())
+	print("page size: ", page.PAGE_W, " x ", page.PAGE_H)

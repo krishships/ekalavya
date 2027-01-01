@@ -18,7 +18,7 @@ const PANELS := [
 	{"x": 1280.0, "art": "clay",
 	 "cap": "So he makes his own teacher out of clay, in the forest, and bows to it every morning before dawn."},
 	{"x": 1920.0, "art": "dog",
-	 "cap": "The Pandavas' hound finds him and barks. Seven arrows leave his bow: one holds each tooth open. The dog is not hurt. The dog is not even scratched."},
+	 "cap": "The Pandavas' hound finds him and barks. Seven arrows leave his bow, one holding each tooth open. The dog is not hurt."},
 	{"x": 2560.0, "art": "thumb",
 	 "cap": "Arjuna complains. Drona comes for his fee. \"Give me your right thumb.\" He does not argue. He gives it."},
 	{"x": 3200.0, "art": "bow",
@@ -57,13 +57,13 @@ func _ready() -> void:
 	sb.border_color = INK
 	sb.set_border_width_all(3)
 	box.add_theme_stylebox_override("panel", sb)
-	box.position = Vector2(30, 300)
-	box.size = Vector2(580, 42)
+	box.position = Vector2(30, 290)
+	box.size = Vector2(580, 62)
 	layer.add_child(box)
 
 	cap = Label.new()
 	cap.position = Vector2(12, 8)
-	cap.size = Vector2(556, 30)
+	cap.size = Vector2(556, 50)
 	cap.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
 	cap.add_theme_font_override("font", font)
 	cap.add_theme_font_size_override("font_size", 10)
@@ -73,7 +73,7 @@ func _ready() -> void:
 
 	hint = Label.new()
 	hint.text = "TAP / SPACE - NEXT      ESC - SKIP"
-	hint.position = Vector2(30, 348)
+	hint.position = Vector2(30, 352)
 	hint.add_theme_font_override("font", font)
 	hint.add_theme_font_size_override("font_size", 8)
 	hint.add_theme_color_override("font_color", Color(0.45, 0.45, 0.48, 1))
@@ -146,10 +146,7 @@ func _draw() -> void:
 		draw_set_transform(Vector2(0, 0), 0.0, Vector2.ONE)
 		draw_rect(r, PAPER, true)
 
-		for gy in range(14, int(PH) - 60, 18):
-			for gx in range(int(x) + 14, int(x + PW) - 14, 18):
-				var d := clampf(float(gy) / 220.0, 0.0, 1.0)
-				draw_circle(Vector2(gx, gy), 0.6 + d * 1.4, Color(0.1, 0.1, 0.12, 0.12))
+		draw_texture_rect(Ink.halftone(), Rect2(x + 8, 8, PW - 16, 96), true)
 
 		match String(PANELS[i]["art"]):
 			"gate": _gate(r)
@@ -169,20 +166,6 @@ func _draw() -> void:
 
 # ------------------------------------------------------------------ the art
 
-func _figure(cx: float, base: float, h: float, col: Color, arm_up: bool = false) -> void:
-	# a standing ink figure: head, torso, two legs, two arms
-	var head := Vector2(cx, base - h * 0.86)
-	draw_circle(head, h * 0.10, col)
-	draw_line(Vector2(cx, base - h * 0.76), Vector2(cx, base - h * 0.42), col, h * 0.11, true)
-	draw_line(Vector2(cx, base - h * 0.42), Vector2(cx - h * 0.11, base), col, h * 0.07, true)
-	draw_line(Vector2(cx, base - h * 0.42), Vector2(cx + h * 0.11, base), col, h * 0.07, true)
-	draw_line(Vector2(cx, base - h * 0.70), Vector2(cx - h * 0.16, base - h * 0.50), col, h * 0.055, true)
-	if arm_up:
-		draw_line(Vector2(cx, base - h * 0.70), Vector2(cx + h * 0.20, base - h * 0.92), col, h * 0.055, true)
-	else:
-		draw_line(Vector2(cx, base - h * 0.70), Vector2(cx + h * 0.16, base - h * 0.50), col, h * 0.055, true)
-
-
 func _gate(r: Rect2) -> void:
 	var cx := r.position.x + PW * 0.5
 	var base := r.position.y + PH - 30.0
@@ -196,7 +179,7 @@ func _gate(r: Rect2) -> void:
 		Vector2(cx - 120, base - 160), Vector2(cx - 90, base - 160), Vector2(cx - 90, base - 100)]), RED)
 	draw_line(Vector2(r.position.x, base), Vector2(r.position.x + PW, base), INK, 2.0)
 	# the boy, small against it
-	_figure(cx - 10, base, 78.0, INK)
+	Ink.person(self, cx - 10, base, 78.0, INK)
 	# his bamboo bow
 	draw_arc(Vector2(cx + 14, base - 46), 16.0, -1.3, 1.3, 12, INK, 2.2, true)
 	if font:
@@ -209,9 +192,9 @@ func _refusal(r: Rect2) -> void:
 	var cx := r.position.x + PW * 0.5
 	# the teacher, tall on a step, turning away
 	draw_rect(Rect2(cx + 40, base - 26, 150, 26), Color(0.05, 0.05, 0.06, 0.15), true)
-	_figure(cx + 112, base - 26, 150.0, INK)
+	Ink.person(self, cx + 112, base - 26, 150.0, INK)
 	# the boy below, bow lowered
-	_figure(cx - 140, base, 78.0, INK)
+	Ink.person(self, cx - 140, base, 78.0, INK)
 	draw_arc(Vector2(cx - 118, base - 40), 16.0, 0.6, 2.6, 12, INK, 2.2, true)
 	draw_line(Vector2(r.position.x, base), Vector2(r.position.x + PW, base), INK, 2.0)
 
@@ -242,7 +225,7 @@ func _clay(r: Rect2) -> void:
 	draw_circle(Vector2(cx + 73, base - 148), 24, Color(0.70, 0.68, 0.63, 1))
 	draw_arc(Vector2(cx + 73, base - 148), 24, 0, TAU, 24, INK, 2.0, true)
 	# the boy, drawing his bow at it
-	_figure(cx - 130, base, 96.0, INK, true)
+	Ink.person(self, cx - 130, base, 96.0, INK, true)
 	draw_arc(Vector2(cx - 104, base - 78), 18.0, -1.2, 1.2, 12, INK, 2.4, true)
 	draw_line(Vector2(cx - 100, base - 94), Vector2(cx - 100, base - 62), Color(0.1, 0.1, 0.12, 0.8), 1.2)
 	# speed lines behind the shot
@@ -252,28 +235,54 @@ func _clay(r: Rect2) -> void:
 	draw_line(Vector2(r.position.x, base), Vector2(r.position.x + PW, base), INK, 2.0)
 
 
+func _ellipse(c: Vector2, rx: float, ry: float, col: Color) -> void:
+	var pts := PackedVector2Array()
+	for i in 24:
+		var a := TAU * float(i) / 24.0
+		pts.append(c + Vector2(cos(a) * rx, sin(a) * ry))
+	draw_colored_polygon(pts, col)
+
+
 func _dog(r: Rect2) -> void:
 	var base := r.position.y + PH - 30.0
-	var cx := r.position.x + PW * 0.5
-	# the hound, sitting, mouth held open by seven arrows
-	draw_circle(Vector2(cx + 10, base - 62), 34, INK)          # body
-	draw_circle(Vector2(cx + 54, base - 96), 22, INK)          # head
-	draw_line(Vector2(cx - 18, base - 40), Vector2(cx - 34, base - 62), INK, 7.0, true)  # tail
-	draw_line(Vector2(cx + 36, base - 22), Vector2(cx + 36, base), INK, 8.0, true)       # legs
-	draw_line(Vector2(cx + 6, base - 22), Vector2(cx + 6, base), INK, 8.0, true)
-	# seven arrows fanned around the muzzle
-	for i in 7:
-		var a := -0.75 + float(i) * 0.25
-		var p0 := Vector2(cx + 84, base - 96)
-		var p1 := p0 + Vector2(cos(a) * 62.0, sin(a) * 62.0)
-		draw_line(p0, p1, INK, 2.2, true)
-		draw_colored_polygon(PackedVector2Array([
-			p0 + Vector2(-3, -4), p0 + Vector2(-3, 4), p0 + Vector2(-12, 0)]), INK)
-	# the boy on the left, bow still raised
-	_figure(cx - 170, base, 96.0, INK, true)
+	var cx := r.position.x + PW * 0.5 - 30.0
+	# ground line
 	draw_line(Vector2(r.position.x, base), Vector2(r.position.x + PW, base), INK, 2.0)
+	# tail
+	draw_line(Vector2(cx - 30, base - 66), Vector2(cx - 58, base - 96), INK, 7.0, true)
+	draw_line(Vector2(cx - 58, base - 96), Vector2(cx - 52, base - 116), INK, 5.0, true)
+	# body, sitting
+	_ellipse(Vector2(cx, base - 56), 46, 34, INK)
+	# back legs
+	draw_line(Vector2(cx - 22, base - 30), Vector2(cx - 22, base), INK, 9.0, true)
+	# front legs
+	draw_line(Vector2(cx + 26, base - 30), Vector2(cx + 26, base), INK, 9.0, true)
+	# neck and head
+	draw_line(Vector2(cx + 22, base - 78), Vector2(cx + 44, base - 96), INK, 18.0, true)
+	_ellipse(Vector2(cx + 52, base - 102), 24, 20, INK)
+	# ear
+	draw_colored_polygon(PackedVector2Array([
+		Vector2(cx + 34, base - 114), Vector2(cx + 44, base - 134), Vector2(cx + 54, base - 114)]), INK)
+	# snout, open
+	draw_colored_polygon(PackedVector2Array([
+		Vector2(cx + 66, base - 110), Vector2(cx + 92, base - 100), Vector2(cx + 68, base - 92)]), INK)
+	# the seven arrows: one per tooth, the shafts fanned out in front of the muzzle
+	var mouth := Vector2(cx + 92, base - 100)
+	for i in 7:
+		var a := -0.85 + float(i) * 0.28
+		var near := mouth + Vector2(cos(a) * 12.0, sin(a) * 12.0)
+		var far := mouth + Vector2(cos(a) * 96.0, sin(a) * 96.0)
+		draw_line(near, far, INK, 2.2, true)
+		draw_colored_polygon(PackedVector2Array([
+			near + Vector2(-3, -4), near + Vector2(-3, 4), near + Vector2(-11, 0)]), INK)
+		# fletching
+		draw_line(far, far + Vector2(-6, -4), INK, 1.6, true)
+		draw_line(far, far + Vector2(-6, 4), INK, 1.6, true)
+	# the boy on the left, bow still raised
+	Ink.person(self, cx - 190, base, 100.0, INK, true)
+	draw_arc(Vector2(cx - 160, base - 82), 18.0, -1.2, 1.2, 12, INK, 2.4, true)
 	if font:
-		draw_string(font, Vector2(r.position.x + 40, r.position.y + 70), "THAK THAK THAK",
+		draw_string(font, Vector2(r.position.x + 40, r.position.y + 74), "THAK THAK THAK",
 			HORIZONTAL_ALIGNMENT_LEFT, -1, 26, Color(0.05, 0.05, 0.06, 0.75))
 
 
@@ -310,7 +319,7 @@ func _bow(r: Rect2) -> void:
 		draw_line(Vector2(tx, base), Vector2(tx, base - 130), Color(0.12, 0.12, 0.14, 1), 8.0, true)
 		draw_circle(Vector2(tx, base - 150), 34, Color(0.12, 0.12, 0.14, 1))
 	# the boy, silhouette, bow in the left hand now
-	_figure(cx, base, 110.0, Color(0.92, 0.91, 0.88, 1))
+	Ink.person(self, cx, base, 110.0, Color(0.92, 0.91, 0.88, 1), false, true)
 	draw_arc(Vector2(cx + 26, base - 80), 22.0, -1.3, 1.3, 14, Color(0.92, 0.91, 0.88, 1), 3.0, true)
 	draw_line(Vector2(cx + 32, base - 100), Vector2(cx + 32, base - 60), Color(0.92, 0.91, 0.88, 0.7), 1.4)
 	# the seal

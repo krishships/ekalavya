@@ -1,11 +1,9 @@
 extends Node2D
-## Ekalavya, drawn with ink: no sprite sheet, no pixel art.
-## The figure is a skeleton of brush strokes posed from the player's state,
-## so every frame is crisp at any zoom and the style matches the manga page.
+## Ekalavya, drawn in ink: a solid silhouette built from brush shapes, posed
+## from the player's state. No sprite sheet, no pixel art.
 
 const INK := Color(0.05, 0.05, 0.06, 1)
 const RED := Color(0.78, 0.16, 0.12, 1)
-const PAPER := Color(0.98, 0.976, 0.96, 1)
 
 var p: CharacterBody2D
 var t := 0.0
@@ -20,64 +18,72 @@ func _draw() -> void:
 	if p == null:
 		return
 	var st: String = p.art_state
-	var phase: float = p.art_phase
-	var f := float(p.facing)
-	var bob := 0.0
-	var lean := 0.0
-	var hip := Vector2(0, -25)
-	var neck := Vector2(1, -41)
-	var head := Vector2(3, -49)
+	var ph: float = p.art_phase
+	draw_set_transform(Vector2.ZERO, 0.0, Vector2(float(p.facing), 1))
+
+	if st == "slide":
+		_slide()
+		draw_set_transform(Vector2.ZERO, 0.0, Vector2.ONE)
+		return
+	if st == "dash":
+		_dash()
+		draw_set_transform(Vector2.ZERO, 0.0, Vector2.ONE)
+		return
+
+	# default standing pose
+	var hip := Vector2(0, -24)
+	var neck := Vector2(1, -40)
+	var head := Vector2(3, -48)
+	var knee_a := Vector2(-5, -13)
+	var knee_b := Vector2(5, -13)
 	var foot_a := Vector2(-6, 0)
 	var foot_b := Vector2(7, 0)
-	var knee_a := Vector2(-4, -13)
-	var knee_b := Vector2(5, -13)
-	var hand_f := Vector2(6, -30)
-	var hand_b := Vector2(-4, -31)
-	var elbow_f := Vector2(4, -35)
-	var elbow_b := Vector2(-2, -35)
-	var bow := false
-	var slide := false
+	var elbow_f := Vector2(5, -35)
+	var hand_f := Vector2(8, -30)
+	var elbow_b := Vector2(-3, -35)
+	var hand_b := Vector2(-6, -31)
+	var bow := true
+	var lean := 0.0
 
 	match st:
 		"idle":
-			bob = sin(t * 2.2) * 1.2
-			hand_f = Vector2(7, -29 + bob)
-			hand_b = Vector2(-5, -30 + bob)
-			bow = true
+			var b := sin(t * 2.2) * 1.1
+			head += Vector2(0, b)
+			neck += Vector2(0, b * 0.8)
+			hip += Vector2(0, b * 0.4)
+			hand_f += Vector2(0, b)
 		"run":
-			var s := sin(phase)
-			var c := cos(phase)
-			bob = absf(s) * 2.0
-			lean = 0.10
-			hip = Vector2(0, -25 - bob)
-			neck = Vector2(2, -41 - bob)
-			head = Vector2(4, -49 - bob)
-			foot_a = Vector2(-9 * s, -maxf(0.0, c) * 6.0)
-			foot_b = Vector2(9 * s, -maxf(0.0, -c) * 6.0)
-			knee_a = Vector2(-5 * s - 2, -13 - bob)
-			knee_b = Vector2(5 * s + 2, -13 - bob)
-			elbow_f = Vector2(4 + 3 * s, -35 - bob)
-			hand_f = Vector2(8 + 5 * s, -30 - bob)
-			elbow_b = Vector2(-3 - 3 * s, -35 - bob)
-			hand_b = Vector2(-6 - 5 * s, -30 - bob)
-			bow = true
+			var s := sin(ph)
+			var c := cos(ph)
+			var b := absf(s) * 1.8
+			lean = 0.12
+			hip = Vector2(0, -24 - b)
+			neck = Vector2(2, -40 - b)
+			head = Vector2(4, -48 - b)
+			foot_a = Vector2(-10 * s, -maxf(0.0, c) * 6.0)
+			foot_b = Vector2(10 * s, -maxf(0.0, -c) * 6.0)
+			knee_a = Vector2(-5 * s - 2, -13 - b)
+			knee_b = Vector2(5 * s + 2, -13 - b)
+			elbow_f = Vector2(4 + 3 * s, -35 - b)
+			hand_f = Vector2(8 + 5 * s, -30 - b)
+			elbow_b = Vector2(-3 - 3 * s, -35 - b)
+			hand_b = Vector2(-6 - 5 * s, -30 - b)
 		"jump":
-			hip = Vector2(0, -26)
-			neck = Vector2(2, -42)
-			head = Vector2(4, -50)
+			hip = Vector2(0, -25)
+			neck = Vector2(2, -41)
+			head = Vector2(4, -49)
 			knee_a = Vector2(-7, -16)
-			foot_a = Vector2(-4, -6)
+			foot_a = Vector2(-4, -5)
 			knee_b = Vector2(7, -18)
-			foot_b = Vector2(9, -9)
+			foot_b = Vector2(9, -8)
 			elbow_f = Vector2(6, -37)
 			hand_f = Vector2(9, -44)
 			elbow_b = Vector2(-4, -36)
 			hand_b = Vector2(-7, -42)
-			bow = true
 		"fall":
-			hip = Vector2(0, -25)
-			neck = Vector2(1, -41)
-			head = Vector2(2, -49)
+			hip = Vector2(0, -24)
+			neck = Vector2(1, -40)
+			head = Vector2(2, -48)
 			knee_a = Vector2(-8, -15)
 			foot_a = Vector2(-11, -3)
 			knee_b = Vector2(8, -16)
@@ -86,11 +92,10 @@ func _draw() -> void:
 			hand_f = Vector2(11, -33)
 			elbow_b = Vector2(-6, -35)
 			hand_b = Vector2(-10, -33)
-			bow = true
 		"wall":
-			hip = Vector2(-2, -25)
-			neck = Vector2(-1, -41)
-			head = Vector2(1, -49)
+			hip = Vector2(-2, -24)
+			neck = Vector2(-1, -40)
+			head = Vector2(1, -48)
 			knee_a = Vector2(-6, -14)
 			foot_a = Vector2(-3, -4)
 			knee_b = Vector2(4, -15)
@@ -99,85 +104,62 @@ func _draw() -> void:
 			hand_f = Vector2(13, -46)
 			elbow_b = Vector2(-5, -36)
 			hand_b = Vector2(-6, -30)
-			bow = true
-		"dash":
-			lean = 0.5
-			hip = Vector2(-1, -22)
-			neck = Vector2(8, -33)
-			head = Vector2(14, -38)
-			knee_a = Vector2(-6, -14)
-			foot_a = Vector2(-13, -7)
-			knee_b = Vector2(4, -14)
-			foot_b = Vector2(1, -6)
-			elbow_f = Vector2(10, -28)
-			hand_f = Vector2(16, -26)
-			elbow_b = Vector2(2, -27)
-			hand_b = Vector2(-6, -24)
-		"slide":
-			slide = true
 		"shoot":
-			bob = 0.0
-			bow = true
-			hand_b = Vector2(-8, -36)
-			elbow_b = Vector2(-3, -37)
-
-	# the figure is mirrored by scaling x
-	draw_set_transform(Vector2.ZERO, 0.0, Vector2(f, 1))
-
-	if slide:
-		_draw_slide()
-		draw_set_transform(Vector2.ZERO, 0.0, Vector2.ONE)
-		return
+			hand_b = Vector2(-9, -37)
+			elbow_b = Vector2(-4, -38)
 
 	# ground shadow
-	draw_arc(Vector2(0, 0), 11.0, PI, TAU, 12, Color(0.05, 0.05, 0.06, 0.18), 2.0)
+	draw_colored_polygon(Ink.ellipse(Vector2(0, -1), 12.0, 2.5), Color(0.05, 0.05, 0.06, 0.16))
 
-	# legs
-	_limb(hip, knee_a, foot_a, 5.0)
-	_limb(hip, knee_b, foot_b, 5.0)
-	# torso
-	_limb(hip, neck, neck, 8.0)
-	# arms
-	_limb(neck, elbow_b, hand_b, 4.0)
-	_limb(neck, elbow_f, hand_f, 4.0)
-	# head
-	draw_circle(head, 7.0, INK)
-	# the topknot: a Nishada archer's hair
-	draw_circle(head + Vector2(-1, -8), 3.0, INK)
-	# red sash at the waist, the only colour on him
-	draw_line(hip + Vector2(-6, 1), hip + Vector2(6, 1), RED, 2.5, true)
-	if lean != 0.0:
-		draw_line(hip + Vector2(-8, 2), hip + Vector2(-13, 8), RED, 2.0, true)
+	# far arm, then legs, torso, near arm, head
+	Ink.limb(self, neck, elbow_b, hand_b, 5.0, 4.0)
+	Ink.limb(self, hip, knee_a, foot_a, 8.0, 5.0)
+	Ink.limb(self, hip, knee_b, foot_b, 8.0, 5.0)
+	# torso: chest to hip, plus the dhoti skirt
+	Ink.stroke(self, neck, hip, 13.0, 11.0)
+	draw_colored_polygon(PackedVector2Array([
+		hip + Vector2(-6, -1), hip + Vector2(6, -1),
+		hip + Vector2(9, 9), hip + Vector2(-9, 9)]), INK)
+	Ink.limb(self, neck, elbow_f, hand_f, 5.0, 4.0)
+	# head + topknot
+	draw_colored_polygon(Ink.ellipse(head, 6.8, 7.4), INK)
+	draw_circle(head + Vector2(-1.5, -8.5), 3.0, INK)
 
-	if bow and not slide:
-		_draw_bow(hand_f)
+	# red sash at the waist
+	draw_line(hip + Vector2(-6, 1), hip + Vector2(6, 1), RED, 2.4, true)
+	if lean > 0.0:
+		draw_line(hip + Vector2(-7, 2), hip + Vector2(-12, 9), RED, 2.0, true)
+
+	if bow:
+		Ink.bow(self, hand_f + Vector2(2, 0), 11.0)
 
 	draw_set_transform(Vector2.ZERO, 0.0, Vector2.ONE)
 
 
-func _limb(a: Vector2, b: Vector2, c: Vector2, w: float) -> void:
-	draw_line(a, b, INK, w, true)
-	draw_line(b, c, INK, w * 0.9, true)
-	draw_circle(b, w * 0.5, INK)
+func _dash() -> void:
+	# a stretched smear: the body flat, trailing ink
+	Ink.stroke(self, Vector2(-16, -16), Vector2(10, -20), 11.0, 9.0)
+	draw_colored_polygon(Ink.ellipse(Vector2(15, -22), 7.0, 6.4), INK)
+	draw_circle(Vector2(13, -30), 3.0, INK)
+	Ink.stroke(self, Vector2(-8, -12), Vector2(-20, -8), 6.0, 4.0)
+	Ink.stroke(self, Vector2(2, -13), Vector2(-12, -6), 6.0, 4.0)
+	Ink.stroke(self, Vector2(10, -26), Vector2(20, -30), 5.0, 3.0)
+	draw_line(Vector2(-12, -20), Vector2(-2, -21), RED, 2.2, true)
+	for i in 4:
+		var a := 0.30 - float(i) * 0.06
+		draw_line(Vector2(-22 - i * 6, -18 - i * 2), Vector2(-34 - i * 6, -18 - i * 2),
+			Color(0.05, 0.05, 0.06, a), 1.6, true)
 
 
-func _draw_bow(at: Vector2) -> void:
-	# a simple recurve: an arc, a string and the drawn arrow
-	draw_arc(at + Vector2(4, 0), 11.0, -1.15, 1.15, 14, INK, 2.4, true)
-	draw_line(at + Vector2(9, -10), at + Vector2(9, 10), Color(0.1, 0.1, 0.12, 0.85), 1.2, true)
-
-
-func _draw_slide() -> void:
-	# low, stretched body: a smear of ink along the floor
-	draw_line(Vector2(-14, -8), Vector2(10, -9), INK, 9.0, true)
-	draw_circle(Vector2(15, -11), 6.5, INK)
-	draw_circle(Vector2(14, -18), 2.6, INK)
-	draw_line(Vector2(-4, -6), Vector2(-16, -2), INK, 4.0, true)
-	draw_line(Vector2(2, -6), Vector2(-8, -1), INK, 4.0, true)
-	draw_line(Vector2(10, -13), Vector2(18, -18), INK, 3.5, true)
-	draw_line(Vector2(-12, -12), Vector2(-2, -13), RED, 2.2, true)
-	# dust kicked up behind the slide
+func _slide() -> void:
+	Ink.stroke(self, Vector2(-16, -9), Vector2(8, -10), 11.0, 9.0)
+	draw_colored_polygon(Ink.ellipse(Vector2(15, -12), 7.0, 6.4), INK)
+	draw_circle(Vector2(13, -20), 3.0, INK)
+	Ink.stroke(self, Vector2(-4, -7), Vector2(-18, -2), 5.0, 3.0)
+	Ink.stroke(self, Vector2(2, -7), Vector2(-8, -1), 5.0, 3.0)
+	Ink.stroke(self, Vector2(10, -14), Vector2(20, -20), 4.0, 3.0)
+	draw_line(Vector2(-13, -13), Vector2(-2, -14), RED, 2.2, true)
 	for i in 3:
-		var a := 0.35 - float(i) * 0.09
-		draw_line(Vector2(-18 - i * 5, -4 - i * 2), Vector2(-26 - i * 5, -8 - i * 3),
+		var a := 0.30 - float(i) * 0.08
+		draw_line(Vector2(-20 - i * 5, -4 - i * 2), Vector2(-28 - i * 5, -8 - i * 3),
 			Color(0.05, 0.05, 0.06, a), 1.5, true)

@@ -1,25 +1,10 @@
 extends Control
-## The map of Act I: a hand-drawn route across the forest edge, one stop per
-## manga panel. Opened with M (or the MAP button); pauses the level while open.
+## The map of Act I: the page itself, in miniature. Six panels, read right to
+## left and top to bottom, stamped as you read them.
 
 const INK := Color(0.05, 0.05, 0.06, 1)
 const RED := Color(0.78, 0.16, 0.12, 1)
 const PAPER := Color(0.976, 0.965, 0.937, 1)
-
-const STOPS := [
-	{"name": "I  THE ROAD", "sub": "the village gate"},
-	{"name": "II  SNOW LINE", "sub": "the first slip"},
-	{"name": "III  THE GALLERY", "sub": "watchers on the ledges"},
-	{"name": "IV  THE CLIMB", "sub": "snow, higher"},
-	{"name": "V  THE CHEST", "sub": "what was left behind"},
-	{"name": "VI  THE BOW", "sub": "the top of the last wall"},
-]
-
-# map positions of the six stops, in page space of the map card
-const PTS := [
-	Vector2(84, 250), Vector2(176, 196), Vector2(268, 232),
-	Vector2(356, 160), Vector2(448, 214), Vector2(544, 120),
-]
 
 var page: Node
 var font: Font
@@ -64,83 +49,65 @@ func _process(delta: float) -> void:
 
 
 func _draw() -> void:
-	# paper over the level
-	draw_rect(Rect2(0, 0, 640, 360), Color(0.949, 0.937, 0.91, 0.94), true)
+	draw_rect(Rect2(0, 0, 640, 360), Color(0.949, 0.937, 0.91, 0.95), true)
 
-	# the map card
-	var card := Rect2(28, 34, 584, 292)
+	var card := Rect2(20, 22, 600, 316)
 	draw_rect(card, PAPER, true)
 	draw_rect(card, INK, false, 3.0)
-	# inner rule
-	draw_rect(card.grow(-6), Color(0.05, 0.05, 0.06, 0.35), false, 1.0)
+	draw_rect(card.grow(-6), Color(0.05, 0.05, 0.06, 0.30), false, 1.0)
 
-	# title
-	draw_string(font, Vector2(card.position.x + 16, card.position.y + 24),
-		"THE FOREST EDGE", HORIZONTAL_ALIGNMENT_LEFT, -1, 16, INK)
-	draw_string(font, Vector2(card.position.x + 16, card.position.y + 40),
-		"ACT I  -  ROUTE OF THE SIX PANELS", HORIZONTAL_ALIGNMENT_LEFT, -1, 8,
+	draw_string(font, Vector2(card.position.x + 18, card.position.y + 26),
+		"THE PAGE - ACT I", HORIZONTAL_ALIGNMENT_LEFT, -1, 15, INK)
+	draw_string(font, Vector2(card.position.x + 18, card.position.y + 42),
+		"READ RIGHT TO LEFT, TOP TO BOTTOM", HORIZONTAL_ALIGNMENT_LEFT, -1, 8,
 		Color(0.35, 0.35, 0.38, 1))
 
-	# river: a lazy wash behind the route
-	var river := PackedVector2Array()
-	for i in 30:
-		var x := card.position.x + 10.0 + float(i) * 19.0
-		river.append(Vector2(x, 300.0 + sin(float(i) * 0.7) * 9.0))
-	for i in range(29, -1, -1):
-		var x2 := card.position.x + 10.0 + float(i) * 19.0
-		river.append(Vector2(x2, 316.0 + sin(float(i) * 0.7) * 9.0))
-	draw_colored_polygon(river, Color(0.16, 0.28, 0.36, 0.10))
+	if page == null:
+		return
 
-	# the route: a dashed brush line through the stops
-	for i in STOPS.size() - 1:
-		_dash(PTS[i] + Vector2(0, 0), PTS[i + 1], Color(0.05, 0.05, 0.06, 0.55), 2.0, 9.0, 6.0)
+	# the page, in miniature
+	var pw: float = page.PAGE_W
+	var ph: float = page.PAGE_H
+	var s := minf(360.0 / pw, 236.0 / ph)
+	var ox := card.position.x + 24.0
+	var oy := card.position.y + 60.0
+	var page_rect := Rect2(ox, oy, pw * s, ph * s)
+	draw_rect(page_rect, Color(0.949, 0.937, 0.91, 1), true)
+	draw_rect(page_rect, INK, false, 1.5)
 
-	# stops
-	for i in STOPS.size():
-		var p: Vector2 = PTS[i]
+	for i in 6:
+		var r: Rect2 = page.panel_rect(i)
+		var mr := Rect2(ox + r.position.x * s, oy + r.position.y * s, r.size.x * s, r.size.y * s)
 		var done: bool = i < visited.size() and bool(visited[i])
 		var here: bool = i == current
+		draw_rect(mr, INK if done else Color(0.98, 0.976, 0.96, 1), true)
+		draw_rect(mr, INK, false, 1.5)
 		if here:
-			var r := 13.0 + sin(t * 4.0) * 2.0
-			draw_arc(p, r, 0, TAU, 24, RED, 2.0, true)
-		draw_circle(p, 7.0, INK if done else PAPER)
-		draw_arc(p, 7.0, 0, TAU, 20, INK, 2.0, true)
-		if done:
-			draw_line(p + Vector2(-3, 0), p + Vector2(-1, 3), PAPER, 1.6, true)
-			draw_line(p + Vector2(-1, 3), p + Vector2(4, -4), PAPER, 1.6, true)
-		# label
-		var ly := p.y - 16.0
-		draw_string(font, Vector2(p.x - 44, ly), STOPS[i]["name"],
-			HORIZONTAL_ALIGNMENT_LEFT, -1, 8, INK)
-		draw_string(font, Vector2(p.x - 44, ly + 11), STOPS[i]["sub"],
-			HORIZONTAL_ALIGNMENT_LEFT, -1, 7, Color(0.4, 0.4, 0.43, 1))
+			var grow := 1.0 + sin(t * 4.0) * 0.6
+			draw_rect(mr.grow(grow), RED, false, 2.0)
+		var num := str(i + 1)
+		draw_string(font, Vector2(mr.position.x + mr.size.x * 0.5 - 3, mr.position.y + mr.size.y * 0.5 + 5),
+			num, HORIZONTAL_ALIGNMENT_LEFT, -1, 14,
+			PAPER if done else INK)
 
-	# compass
-	var cx := Vector2(card.position.x + 548, card.position.y + 46)
-	draw_arc(cx, 16.0, 0, TAU, 24, INK, 1.6, true)
-	draw_colored_polygon(PackedVector2Array([cx + Vector2(0, -14), cx + Vector2(4, 0), cx + Vector2(-4, 0)]), RED)
-	draw_colored_polygon(PackedVector2Array([cx + Vector2(0, 14), cx + Vector2(4, 0), cx + Vector2(-4, 0)]), INK)
-	draw_string(font, Vector2(cx.x - 3, cx.y - 20), "N", HORIZONTAL_ALIGNMENT_LEFT, -1, 8, INK)
+	# legend
+	var lx := card.position.x + 402.0
+	var ly := card.position.y + 70.0
+	draw_rect(Rect2(lx, ly, 12, 12), INK, true)
+	draw_string(font, Vector2(lx + 18, ly + 10), "READ", HORIZONTAL_ALIGNMENT_LEFT, -1, 8, INK)
+	draw_rect(Rect2(lx, ly + 20, 12, 12), Color(0.98, 0.976, 0.96, 1), true)
+	draw_rect(Rect2(lx, ly + 20, 12, 12), INK, false, 1.5)
+	draw_string(font, Vector2(lx + 18, ly + 30), "TO READ", HORIZONTAL_ALIGNMENT_LEFT, -1, 8, INK)
+	draw_rect(Rect2(lx, ly + 40, 12, 12), RED, false, 2.0)
+	draw_string(font, Vector2(lx + 18, ly + 50), "YOU ARE HERE", HORIZONTAL_ALIGNMENT_LEFT, -1, 8, INK)
 
-	# red seal
-	var seal := Rect2(card.position.x + 512, card.position.y + 236, 44, 44)
+	# the seal
+	var seal := Rect2(card.position.x + 528, card.position.y + 250, 46, 46)
 	draw_rect(seal, RED, true)
-	draw_string(font, Vector2(seal.position.x + 5, seal.position.y + 18), "EKA", HORIZONTAL_ALIGNMENT_LEFT, -1, 9, PAPER)
-	draw_string(font, Vector2(seal.position.x + 5, seal.position.y + 30), "LAV", HORIZONTAL_ALIGNMENT_LEFT, -1, 9, PAPER)
-	draw_string(font, Vector2(seal.position.x + 5, seal.position.y + 40), "YA", HORIZONTAL_ALIGNMENT_LEFT, -1, 9, PAPER)
+	draw_string(font, Vector2(seal.position.x + 6, seal.position.y + 18), "EKA", HORIZONTAL_ALIGNMENT_LEFT, -1, 9, PAPER)
+	draw_string(font, Vector2(seal.position.x + 6, seal.position.y + 30), "LAV", HORIZONTAL_ALIGNMENT_LEFT, -1, 9, PAPER)
+	draw_string(font, Vector2(seal.position.x + 6, seal.position.y + 41), "YA", HORIZONTAL_ALIGNMENT_LEFT, -1, 9, PAPER)
 
-	# footer
-	draw_string(font, Vector2(card.position.x + 16, card.position.y + 274),
+	draw_string(font, Vector2(card.position.x + 18, card.position.y + 300),
 		"M / ESC  -  BACK TO THE PAGE", HORIZONTAL_ALIGNMENT_LEFT, -1, 8,
 		Color(0.35, 0.35, 0.38, 1))
-
-
-func _dash(a: Vector2, b: Vector2, col: Color, w: float, on: float, off: float) -> void:
-	var d := b - a
-	var n := int(d.length() / (on + off))
-	if n <= 0:
-		return
-	for i in n:
-		var t0 := float(i) * (on + off) / d.length()
-		var t1 := minf(1.0, t0 + on / d.length())
-		draw_line(a + d * t0, a + d * t1, col, w, true)
