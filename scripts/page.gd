@@ -90,6 +90,7 @@ var visited: Array = []
 var _music: AudioStreamPlayer
 var _sfx: AudioStreamPlayer
 var _snd_panel: AudioStream
+var _snd_pop: AudioStream
 var rotate_hint: Label
 var _t := 0.0
 var enemies: Array = []
@@ -121,8 +122,13 @@ var _jit_off := Vector2.ZERO
 var _jit_on := false
 var _fx_on := true
 var _volume := 80
+var aiming := false
+var aim_angle := 0.0
 var chain := 0
 var chain_t := 0.0
+var _chain_until_ms := 0
+var _hitstop_until_ms := 0
+var _chainslow_until_ms := 0
 var score := 0
 var _combo_text := ""
 var _combo_t := 0.0
@@ -135,6 +141,7 @@ func _ready() -> void:
 	_fx_on = bool(cfg["shake"])
 	_volume = int(cfg["volume"])
 	_snd_panel = load("res://assets/sounds/coin.wav")
+	_snd_pop = load("res://assets/sounds/explosion.wav")
 	_sfx = AudioStreamPlayer.new()
 	add_child(_sfx)
 	visited.resize(PANELS.size())
@@ -150,6 +157,7 @@ func _ready() -> void:
 	fx.z_index = 5
 	add_child(fx)
 
+	_build_paper()
 	_build_pool()
 	_build_player()
 	_build_camera()
@@ -407,7 +415,6 @@ func _goto_panel(i: int) -> void:
 func _build_player() -> void:
 	player = CharacterBody2D.new()
 	player.set_script(load("res://scripts/player.gd"))
-	player.shot_fired.connect(_on_shot)
 	player.hurt.connect(_knock_back)
 	player.dashed.connect(_on_dash)
 	player.landed.connect(_on_landed)
@@ -423,6 +430,24 @@ func _build_camera() -> void:
 	camera.limit_bottom = int(PANEL_H)
 	add_child(camera)
 	camera.make_current()
+
+
+func _build_paper() -> void:
+	# the delivered paper grain tile, drawn once under the whole page
+	if not ResourceLoader.exists("res://assets/textures/paper_grain.png"):
+		return
+	var t: Texture2D = load("res://assets/textures/paper_grain.png")
+	if t == null:
+		return
+	var spr := TextureRect.new()
+	spr.texture = t
+	spr.stretch_mode = TextureRect.STRETCH_TILE
+	spr.expand_mode = TextureRect.EXPAND_IGNORE_SIZE
+	spr.size = Vector2(PANEL_W, PANEL_H)
+	spr.modulate = Color(1, 1, 1, 0.55)
+	spr.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	spr.z_index = -3
+	add_child(spr)
 
 
 func _build_vignette() -> void:
@@ -520,9 +545,15 @@ func _build_touch() -> void:
 	var shoot_btn := _touch_button("SHOOT", Vector2(490, 300), layer)
 	shoot_btn.custom_minimum_size = Vector2(60, 44)
 	shoot_btn.size = Vector2(60, 44)
-	shoot_btn.pressed.connect(func():
+	if OS.has_feature("web"):
+		var rot := _touch_button("ROTATE", Vector2(PANEL_W - 118.0, 44.0), layer)
+		rot.size = Vector2(108, 34)
+		rot.pressed.connect(func(): preload("res://scripts/web_rotate.gd").toggle())
+
+	shoot_btn.button_down.connect(func():
 		if has_bow:
-			player.shoot())
+			_start_aim())
+	shoot_btn.button_up.connect(_fire_aim)
 
 	var jump := _touch_button("JUMP", Vector2(554, 300), layer)
 	jump.custom_minimum_size = Vector2(72, 44)
@@ -675,10 +706,23 @@ func _process(delta: float) -> void:
 			_dust_t = 0.05
 			fx.dust(player.global_position, -player.facing)
 
-	if chain_t > 0.0:
-		chain_t -= delta
-		if chain_t <= 0.0:
-			chain = 0
+	_refresh_time_scale()
+	if _chain_until_ms > 0 and Time.get_ticks_msec() > _chain_until_ms:
+		_chain_until_ms = 0
+		chain_t = 0.0
+		chain = 0
+	if aiming:
+		# hold up or down while aiming to tilt the shot
+		aim_angle = 0.0
+		if Input.is_action_pressed("ui_up") or Input.is_key_pressed(KEY_W):
+			aim_angle = -0.62
+		elif Input.is_action_pressed("ui_down") or Input.is_key_pressed(KEY_S):
+			aim_angle = 0.62
+		if fx:
+			fx.aim_from = player.global_position + Vector2(0, -30)
+			fx.aim_dir = float(player.facing)
+			fx.aim_angle = aim_angle
+
 	if _combo_t > 0.0:
 		_combo_t -= delta
 		if _combo_t <= 0.0:
@@ -735,49 +779,47 @@ func _on_landed() -> void:
 	_shake = maxf(_shake, 1.2)
 
 
-func _hit_stop(t: float = 0.05, scale: float = 0.05) -> void:
-	if Engine.time_scale >= 0.99:
-		_time_slow(scale, t)
-
-
 func _on_dash() -> void:
 	if fx:
 		fx.dust(player.global_position, -player.facing)
 
 
-func _on_shot(from: Vector2, dir: int) -> void:
+func _start_aim() -> void:
+	if not has_bow or aiming or _busy:
+		return
+	aiming = true
+	Engine.time_scale = 0.25          # the world slows while you aim
 	if fx:
-		fx.arrow(from, dir)
+		fx.aim_on = true
+
+
+func _fire_aim() -> void:
+	if not aiming:
+		return
+	aiming = false
+	Engine.time_scale = 1.0
+	if fx:
+		fx.aim_on = false
+	var from := player.global_position + Vector2(0, -30)
+	var dirv := Vector2(float(player.facing) * cos(aim_angle), sin(aim_angle)).normalized()
+	var a := Node2D.new()
+	a.set_script(load("res://scripts/arrow.gd"))
+	a.set("page", self)
+	a.set("vel", dirv * 620.0)
+	a.position = from
+	add_child(a)
 	_sfx.stream = load("res://assets/sounds/power_up.wav")
 	_sfx.volume_db = -8.0
 	_sfx.pitch_scale = 1.5
 	_sfx.play()
-	var best: Node = null
-	var best_d := 340.0
-	for e in enemies:
-		if not is_instance_valid(e) or not e.alive:
-			continue
-		var dx: float = e.global_position.x - from.x
-		if signf(dx) != float(dir):
-			continue
-		if absf(e.global_position.y - from.y) > 70.0:
-			continue
-		if absf(dx) < best_d:
-			best_d = absf(dx)
-			best = e
-	for b in barriers:
-		if is_instance_valid(b) and b.alive:
-			var bdx: float = b.global_position.x - from.x
-			if signf(bdx) == float(dir) and absf(bdx) < 340.0 and absf(b.global_position.y - 44.0 - from.y) < 80.0:
-				if fx:
-					fx.burst(b.global_position + Vector2(0, -44), INK)
-				b.die()
-				_shake = 2.0
-				_hit_stop(0.04, 0.08)
-				return
 
-	if best:
-		_hit_enemy(best)
+
+func _hit_barrier(b: Node) -> void:
+	if fx:
+		fx.burst(b.global_position + Vector2(0, -44), INK)
+	b.die()
+	_shake = 2.0
+	_hit_stop(0.04)
 
 
 var _chain_gen := 0
@@ -787,25 +829,36 @@ var _chain_visited: Dictionary = {}
 
 ## One time-scale controller: hit stop and chain slow motion share it, and an
 ## older timer can never restore the scale over a newer effect.
-func _time_slow(scale: float, duration: float, allow_override_longer := false) -> void:
-	# a brief hit stop must never cut short a longer slow motion
-	if not allow_override_longer and Engine.time_scale < 1.0 and scale > Engine.time_scale:
+func _refresh_time_scale() -> void:
+	# wall-clock deadlines: hit stop always wins over chain slow motion,
+	# and the scale can never be left below 1.0 when a timer has passed
+	if get_tree().paused:
+		Engine.time_scale = 1.0      # the map overlay must never freeze the clock
 		return
-	_ts_gen += 1
-	var g := _ts_gen
-	Engine.time_scale = scale
-	# process_always = false: the timer pauses with the tree (map overlay)
-	# ignore_time_scale = false: the duration is in scaled gameplay time
-	await get_tree().create_timer(duration, false, false, false).timeout
-	if g == _ts_gen:
+	var now := Time.get_ticks_msec()
+	if now < _hitstop_until_ms:
+		Engine.time_scale = 0.05
+	elif now < _chainslow_until_ms:
+		Engine.time_scale = 0.35
+	else:
 		Engine.time_scale = 1.0
+
+
+func _hit_stop(t: float = 0.05) -> void:
+	_hitstop_until_ms = maxi(_hitstop_until_ms, Time.get_ticks_msec() + int(t * 1000.0))
+	_refresh_time_scale()
+
+
+func _chain_slow(duration: float) -> void:
+	_chainslow_until_ms = maxi(_chainslow_until_ms, Time.get_ticks_msec() + int(duration * 1000.0))
+	_refresh_time_scale()
 
 
 func _hit_enemy(e: Node) -> void:
 	if not is_instance_valid(e):
 		return
 	# a new chain starts when the old window has expired
-	if chain_t <= 0.0:
+	if _chain_until_ms == 0 or Time.get_ticks_msec() > _chain_until_ms:
 		_chain_visited.clear()
 	var eid := e.get_instance_id()
 	if _chain_visited.has(eid):
@@ -816,10 +869,8 @@ func _hit_enemy(e: Node) -> void:
 		fx.burst(e.global_position + Vector2(0, -14), RED)
 		fx.burst(e.global_position + Vector2(0, -14), INK)
 	e.die()
-	if is_instance_valid(e) and e.alive:
-		_chain_visited.erase(eid)      # a multi-HP boss stays eligible
 
-	_sfx.stream = load("res://assets/sounds/explosion.wav")
+	_sfx.stream = _snd_pop
 	_sfx.volume_db = -6.0
 	_sfx.pitch_scale = 1.2 + 0.12 * float(chain)
 	_sfx.play()
@@ -828,59 +879,17 @@ func _hit_enemy(e: Node) -> void:
 
 	chain += 1
 	chain_t = 0.8
+	_chain_until_ms = Time.get_ticks_msec() + 800
 	score += 100 * chain
 	if chain >= 3:
 		_combo_text = "INK CHAIN x%d!" % chain
 		_combo_t = 1.6
-		_time_slow(0.35, 1.1, true)
+		_chain_slow(1.1)
 	else:
 		_combo_text = "INK CHAIN x%d" % chain
 		_combo_t = 0.9
 
-	# the player really does get the 0.8s window to steer the next link
-	_chain_gen += 1
-	var gen := _chain_gen
-	_continue_chain(e, gen)
 
-
-func _continue_chain(from: Node, gen: int) -> void:
-	await get_tree().create_timer(0.8, false, false, false).timeout
-	if gen != _chain_gen:
-		return
-	if not is_instance_valid(from):
-		return
-	var nxt := _find_chain_target(from)
-	if is_instance_valid(nxt):
-		_hit_enemy(nxt)
-
-
-func _find_chain_target(from: Node) -> Node:
-	var steer := 0.0
-	if Input.is_action_pressed("ui_left") or Input.is_key_pressed(KEY_A):
-		steer -= 1.0
-	if Input.is_action_pressed("ui_right") or Input.is_key_pressed(KEY_D):
-		steer += 1.0
-	var nearest: Node = null
-	var nearest_d := 220.0
-	var directional: Node = null
-	var directional_d := 220.0
-	for o in enemies:
-		if not is_instance_valid(o) or not o.alive:
-			continue
-		if _chain_visited.has(o.get_instance_id()):
-			continue
-		var d: float = o.global_position.distance_to(from.global_position)
-		if d > 220.0:
-			continue
-		if d < nearest_d:
-			nearest_d = d
-			nearest = o
-		if steer != 0.0 and signf(o.global_position.x - from.global_position.x) == steer and d < directional_d:
-			directional_d = d
-			directional = o
-	if directional:
-		return directional
-	return nearest
 
 
 func _knock_back() -> void:
@@ -920,7 +929,10 @@ func _unhandled_input(event: InputEvent) -> void:
 			get_tree().change_scene_to_file("res://scenes/MainMenu.tscn")
 			return
 		if event.keycode == KEY_X and has_bow:
-			player.shoot()
+			if event.pressed:
+				_start_aim()
+			else:
+				_fire_aim()
 			return
 		if event.keycode == KEY_SHIFT or event.keycode == KEY_C:
 			player.start_dash()

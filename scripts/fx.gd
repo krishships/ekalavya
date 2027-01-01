@@ -6,6 +6,10 @@ extends Node2D
 const INK := Color(0.05, 0.05, 0.06, 1)
 const RED := Color(0.78, 0.16, 0.12, 1)
 
+var aim_on := false
+var aim_from := Vector2.ZERO
+var aim_dir := 1.0
+var aim_angle := 0.0
 var parts: Array = []     # {p, v, life, max, col, w, kind}
 var arrows: Array = []    # {p, v, life}
 
@@ -62,6 +66,16 @@ func _process(delta: float) -> void:
 
 
 func _draw() -> void:
+	if aim_on:
+		# the shot line: 12 dots that fade with distance
+		for i in 12:
+			var dv := Vector2(aim_dir * cos(aim_angle), sin(aim_angle))
+			var p: Vector2 = aim_from + dv * (30.0 + float(i) * 26.0)
+			if p.x < 6.0 or p.x > 634.0 or p.y < 6.0 or p.y > 354.0:
+				break
+			draw_circle(p, 2.0, Color(0.05, 0.05, 0.06, 0.55 - float(i) * 0.035))
+		draw_circle(aim_from + Vector2(aim_dir * cos(aim_angle), sin(aim_angle)) * 30.0, 3.0, RED)
+
 	for a in arrows:
 		var p: Vector2 = a["p"]
 		var d := signf(a["v"].x)

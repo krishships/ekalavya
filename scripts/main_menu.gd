@@ -58,6 +58,12 @@ func _ready() -> void:
 	credits.pressed.connect(_on_credits)
 	add_child(credits)
 
+	if OS.has_feature("web"):
+		var rot := _big_button("ROTATE", Vector2(430, 284))
+		rot.size = Vector2(180, 48)
+		rot.pressed.connect(_on_rotate)
+		add_child(rot)
+
 	var settings := _big_button("SETTINGS", Vector2(220, 284))
 	settings.pressed.connect(_on_settings)
 	add_child(settings)
@@ -125,6 +131,12 @@ func _process(_delta: float) -> void:
 		var win := DisplayServer.window_get_size()
 		rotate.visible = win.y > win.x
 		rotate_bg.visible = rotate.visible
+
+
+func _on_rotate() -> void:
+	_sfx.stream = _tap
+	_sfx.play()
+	preload("res://scripts/web_rotate.gd").toggle()
 
 
 func _on_play() -> void:

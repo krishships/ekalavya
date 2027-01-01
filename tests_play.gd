@@ -64,6 +64,7 @@ func _process(delta: float) -> bool:
 	var target := 99999.0
 	var tx := 0.0
 	var clearing: bool = String(page.PANELS[cur]["exit"]) == "none"
+	var target_y := 999.0
 	if clearing:
 		for e in page_enemies:
 			if is_instance_valid(e) and e.alive:
@@ -71,10 +72,16 @@ func _process(delta: float) -> bool:
 				if absf(d) < absf(target):
 					target = d
 					tx = e.global_position.x
+					target_y = e.global_position.y
 	if clearing and absf(target) < 99998.0:
 		dir = 1.0 if target > 0.0 else -1.0
 		if absf(target) < 300.0 and page.get("has_bow"):
-			player.shoot()
+			player.facing = 1 if target > 0.0 else -1
+			if target_y < player.global_position.y - 40.0:
+				Input.action_press("ui_up")
+			page._start_aim()
+			page._fire_aim()
+			Input.action_release("ui_up")
 
 	# hop when something blocks the way
 	jump_cd = maxf(0.0, jump_cd - delta)
@@ -82,7 +89,8 @@ func _process(delta: float) -> bool:
 		Input.action_press("ui_accept")
 		jump_cd = 0.5
 		if page.get("has_bow"):
-			player.shoot()
+			page._start_aim()
+			page._fire_aim()
 	Input.action_release("ui_accept")
 
 	if absf(player.global_position.x - last_x) < 0.4:
@@ -92,7 +100,15 @@ func _process(delta: float) -> bool:
 		last_x = player.global_position.x
 
 	if frames > 14000 or stuck > 400:
-		print("STUCK in panel %d at %s after %d frames  state=%s vel=%s ts=%.2f busy=%s" % [cur + 1, player.global_position, frames, player.state, player.velocity, Engine.time_scale, page.get("_busy")])
+		var al := 0
+		for e in page.get("enemies"):
+			if is_instance_valid(e) and e.alive:
+				al += 1
+		var bars := 0
+		for b in page.get("barriers"):
+			if is_instance_valid(b) and b.alive:
+				bars += 1
+		print("STUCK in panel %d at %s after %d frames  state=%s vel=%s ts=%.2f busy=%s enemies=%d barriers=%d bow=%s" % [cur + 1, player.global_position, frames, player.state, player.velocity, Engine.time_scale, page.get("_busy"), al, bars, page.get("has_bow")])
 		done = true
 		return true
 	return false
