@@ -736,10 +736,7 @@ func _on_landed() -> void:
 
 
 func _hit_stop(t: float = 0.05, scale: float = 0.05) -> void:
-	# a few frames of stillness; the timer ignores time_scale so it always ends
-	Engine.time_scale = scale
-	var timer := get_tree().create_timer(t, true, false, true)
-	timer.timeout.connect(func(): Engine.time_scale = 1.0)
+	_time_slow(scale, t)
 
 
 func _on_dash() -> void:
@@ -782,7 +779,33 @@ func _on_shot(from: Vector2, dir: int) -> void:
 		_hit_enemy(best)
 
 
+var _chain_gen := 0
+var _ts_gen := 0
+var _chain_visited: Dictionary = {}
+
+
+## One time-scale controller: hit stop and chain slow motion share it, and an
+## older timer can never restore the scale over a newer effect.
+func _time_slow(scale: float, duration: float) -> void:
+	_ts_gen += 1
+	var g := _ts_gen
+	Engine.time_scale = scale
+	await get_tree().create_timer(duration, true, false, true).timeout
+	if g == _ts_gen:
+		Engine.time_scale = 1.0
+
+
 func _hit_enemy(e: Node) -> void:
+	if not is_instance_valid(e):
+		return
+	# a new chain starts when the old window has expired
+	if chain_t <= 0.0:
+		_chain_visited.clear()
+	var eid := e.get_instance_id()
+	if _chain_visited.has(eid):
+		return                      # never hit the same blot twice in one chain
+	_chain_visited[eid] = true
+
 	if fx:
 		fx.burst(e.global_position + Vector2(0, -14), RED)
 		fx.burst(e.global_position + Vector2(0, -14), INK)
@@ -792,56 +815,63 @@ func _hit_enemy(e: Node) -> void:
 	_sfx.pitch_scale = 1.2 + 0.12 * float(chain)
 	_sfx.play()
 	_hit_stop()
-	_shake = 3.0
+	_shake = 3.0 + float(chain) * 1.5
 
-	# INK CHAIN: an arrow that drops one blot can leap to the next within 0.8s
 	chain += 1
 	chain_t = 0.8
 	score += 100 * chain
 	if chain >= 3:
 		_combo_text = "INK CHAIN x%d!" % chain
 		_combo_t = 1.6
-		# a slow-motion ink burst for the third link
-		Engine.time_scale = 0.35
-		var tm := get_tree().create_timer(1.1, true, false, true)
-		tm.timeout.connect(func(): Engine.time_scale = 1.0)
+		_time_slow(0.35, 1.1)
 	else:
 		_combo_text = "INK CHAIN x%d" % chain
 		_combo_t = 0.9
 
-	# the chain leaps within 220 px; hold left or right to steer which blot it takes
+	# the player really does get the 0.8s window to steer the next link
+	_chain_gen += 1
+	var gen := _chain_gen
+	_continue_chain(e, gen)
+
+
+func _continue_chain(from: Node, gen: int) -> void:
+	await get_tree().create_timer(0.8, true, false, true).timeout
+	if gen != _chain_gen:
+		return
+	if not is_instance_valid(from):
+		return
+	var nxt := _find_chain_target(from)
+	if is_instance_valid(nxt):
+		_hit_enemy(nxt)
+
+
+func _find_chain_target(from: Node) -> Node:
 	var steer := 0.0
 	if Input.is_action_pressed("ui_left") or Input.is_key_pressed(KEY_A):
 		steer -= 1.0
 	if Input.is_action_pressed("ui_right") or Input.is_key_pressed(KEY_D):
 		steer += 1.0
-	var nxt: Node = null
-	var nd := 220.0
+	var nearest: Node = null
+	var nearest_d := 220.0
+	var directional: Node = null
+	var directional_d := 220.0
 	for o in enemies:
-		if o == e or not is_instance_valid(o) or not o.alive:
+		if not is_instance_valid(o) or not o.alive:
 			continue
-		var d: float = o.global_position.distance_to(e.global_position)
-		if d > nd:
+		if _chain_visited.has(o.get_instance_id()):
 			continue
-		if steer != 0.0:
-			var side: float = signf(o.global_position.x - e.global_position.x)
-			if side != 0.0 and side != steer and _side_has_target(e, steer, nd):
-				continue
-		nd = d
-		nxt = o
-	if nxt:
-		_hit_enemy(nxt)
-
-
-func _side_has_target(from: Node, side: float, max_d: float) -> bool:
-	for o in enemies:
-		if o == from or not is_instance_valid(o) or not o.alive:
+		var d: float = o.global_position.distance_to(from.global_position)
+		if d > 220.0:
 			continue
-		if signf(o.global_position.x - from.global_position.x) != side:
-			continue
-		if o.global_position.distance_to(from.global_position) <= max_d:
-			return true
-	return false
+		if d < nearest_d:
+			nearest_d = d
+			nearest = o
+		if steer != 0.0 and signf(o.global_position.x - from.global_position.x) == steer and d < directional_d:
+			directional_d = d
+			directional = o
+	if directional:
+		return directional
+	return nearest
 
 
 func _knock_back() -> void:
