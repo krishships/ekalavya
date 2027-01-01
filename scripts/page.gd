@@ -809,18 +809,39 @@ func _hit_enemy(e: Node) -> void:
 		_combo_text = "INK CHAIN x%d" % chain
 		_combo_t = 0.9
 
-	# the chain leaps to the nearest living blot within 220 px
+	# the chain leaps within 220 px; hold left or right to steer which blot it takes
+	var steer := 0.0
+	if Input.is_action_pressed("ui_left") or Input.is_key_pressed(KEY_A):
+		steer -= 1.0
+	if Input.is_action_pressed("ui_right") or Input.is_key_pressed(KEY_D):
+		steer += 1.0
 	var nxt: Node = null
 	var nd := 220.0
 	for o in enemies:
 		if o == e or not is_instance_valid(o) or not o.alive:
 			continue
 		var d: float = o.global_position.distance_to(e.global_position)
-		if d < nd:
-			nd = d
-			nxt = o
+		if d > nd:
+			continue
+		if steer != 0.0:
+			var side: float = signf(o.global_position.x - e.global_position.x)
+			if side != 0.0 and side != steer and _side_has_target(e, steer, nd):
+				continue
+		nd = d
+		nxt = o
 	if nxt:
 		_hit_enemy(nxt)
+
+
+func _side_has_target(from: Node, side: float, max_d: float) -> bool:
+	for o in enemies:
+		if o == from or not is_instance_valid(o) or not o.alive:
+			continue
+		if signf(o.global_position.x - from.global_position.x) != side:
+			continue
+		if o.global_position.distance_to(from.global_position) <= max_d:
+			return true
+	return false
 
 
 func _knock_back() -> void:
