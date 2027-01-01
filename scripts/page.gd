@@ -19,7 +19,7 @@ const PANELS := [
 	 "ledges": [[120, 280, 64], [240, 240, 64], [360, 280, 64], [480, 240, 64]],
 	 "pillars": [], "drop": Rect2(), "enemies": []},
 
-	{"name": "SNOW LINE", "ice": true, "exit": "down", "entry": Vector2(566, 290),
+	{"name": "SNOW LINE + BOW", "ice": true, "exit": "down", "entry": Vector2(566, 290),
 	 "floor": [120.0, 640.0],
 	 "ledges": [[200, 280, 64], [320, 240, 64], [440, 280, 64], [540, 240, 64]],
 	 "pillars": [], "drop": Rect2(-60, 336, 180, 120), "enemies": []},
@@ -34,7 +34,7 @@ const PANELS := [
 	 "ledges": [[90, 280, 64], [210, 240, 64], [330, 200, 64], [450, 240, 64]],
 	 "pillars": [2], "drop": Rect2(520, 336, 140, 120), "enemies": []},
 
-	{"name": "THE CHEST", "ice": false, "exit": "left", "entry": Vector2(40, -50),
+	{"name": "THE LAST CLIMB", "ice": false, "exit": "left", "entry": Vector2(40, -50),
 	 "floor": [0.0, 640.0],
 	 "ledges": [[110, 280, 64], [230, 240, 64], [350, 200, 64], [470, 240, 64], [560, 280, 64]],
 	 "pillars": [], "drop": Rect2(), "enemies": []},
@@ -42,7 +42,7 @@ const PANELS := [
 	{"name": "THE LAST PANEL", "ice": false, "exit": "none", "entry": Vector2(566, 290),
 	 "floor": [0.0, 640.0],
 	 "ledges": [[90, 280, 64], [210, 240, 64], [330, 200, 64], [450, 240, 64], [330, 150, 64]],
-	 "pillars": [2], "drop": Rect2(), "enemies": [[210, 240, 150, 270, "hopper"], [450, 240, 390, 510, "patrol"]]},
+	 "pillars": [2], "drop": Rect2(), "enemies": [[330, 320, 120, 520, "boss"], [210, 240, 150, 270, "hopper"], [450, 240, 390, 510, "patrol"]]},
 ]
 
 ## where the map draws each panel: the same page, two columns, read right to left
@@ -89,6 +89,7 @@ var _hitstop := 0.0
 var _jit_t := 0.0
 var _jit_off := Vector2.ZERO
 var _jit_on := false
+var _fx_on := true
 
 
 func _ready() -> void:
@@ -193,7 +194,7 @@ func _load_panel(i: int) -> void:
 		barriers.append(bar)
 		_bodies.append(bar)
 
-	if i == 4:
+	if i == 1:
 		var cl: Array = p["ledges"][2]
 		chest_item = _make_pickup("chest", Vector2(cl[0], cl[1] - 22.0))
 
@@ -549,6 +550,9 @@ func _process(delta: float) -> void:
 		return
 
 	# screen shake decays fast
+	if not _fx_on:
+		_shake = 0.0
+		camera.offset = Vector2.ZERO
 	if _shake > 0.0:
 		_shake = maxf(0.0, _shake - delta * 6.0)
 		camera.offset = Vector2(randf_range(-1, 1), randf_range(-1, 1)) * _shake
@@ -624,6 +628,10 @@ func _on_dash() -> void:
 func _on_shot(from: Vector2, dir: int) -> void:
 	if fx:
 		fx.arrow(from, dir)
+	_sfx.stream = load("res://assets/sounds/power_up.wav")
+	_sfx.volume_db = -8.0
+	_sfx.pitch_scale = 1.5
+	_sfx.play()
 	var best: Node = null
 	var best_d := 340.0
 	for e in enemies:
@@ -654,6 +662,10 @@ func _on_shot(from: Vector2, dir: int) -> void:
 			fx.burst(best.global_position + Vector2(0, -14), RED)
 			fx.burst(best.global_position + Vector2(0, -14), INK)
 		best.die()
+		_sfx.stream = load("res://assets/sounds/explosion.wav")
+		_sfx.volume_db = -6.0
+		_sfx.pitch_scale = 1.2
+		_sfx.play()
 		# hit stop: three frames of stillness, then the ink settles
 		_hitstop = 0.05
 		Engine.time_scale = 0.05
@@ -704,6 +716,11 @@ func _unhandled_input(event: InputEvent) -> void:
 			return
 		if event.keycode == KEY_R:
 			_restart()
+			return
+		if event.keycode == KEY_T:
+			_fx_on = not _fx_on
+			_hint.text = "SHAKE AND JITTER: " + ("ON" if _fx_on else "OFF")
+			_hint_t = 3.0
 			return
 
 
@@ -808,5 +825,5 @@ func _draw() -> void:
 	_draw_exit(p)
 
 	# the panel frame, right at the screen edge, with a breath of hand jitter
-	var j := _jit_off if _jit_on else Vector2.ZERO
+	var j := (_jit_off if (_jit_on and _fx_on) else Vector2.ZERO)
 	draw_rect(Rect2(j.x, j.y, PANEL_W, PANEL_H), INK, false, 6.0)

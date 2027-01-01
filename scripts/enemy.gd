@@ -10,7 +10,9 @@ var right_x := 100.0
 var dir := 1.0
 var speed := 26.0
 var alive := true
-var kind := "patrol"   # patrol | hopper
+var kind := "patrol"   # patrol | hopper | boss
+var hp := 1
+var boss := false
 var _hop_t := 0.0
 var _base_y := 0.0
 var _t := 0.0
@@ -26,6 +28,11 @@ func setup(x: float, y: float, l: float, r: float, k: String = "patrol") -> void
 	kind = k
 	if kind == "hopper":
 		speed = 46.0
+	elif kind == "boss":
+		speed = 34.0
+		hp = 3
+		boss = true
+		scale = Vector2(2.1, 2.1)
 
 
 func _ready() -> void:
@@ -102,6 +109,11 @@ func _draw() -> void:
 
 func die() -> void:
 	if not alive:
+		return
+	if hp > 1:
+		hp -= 1
+		_hurt_t = 0.25
+		scale *= 0.82
 		return
 	alive = false
 	_hurt_t = 0.2

@@ -15,6 +15,7 @@ var done := false
 
 
 func _initialize() -> void:
+	DirAccess.remove_absolute("user://ekalavya.save")
 	page = load("res://scenes/Page.tscn").instantiate()
 	root.add_child(page)
 
