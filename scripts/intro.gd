@@ -57,13 +57,13 @@ func _ready() -> void:
 	sb.border_color = INK
 	sb.set_border_width_all(3)
 	box.add_theme_stylebox_override("panel", sb)
-	box.position = Vector2(30, 290)
-	box.size = Vector2(580, 62)
+	box.position = Vector2(30, 280)
+	box.size = Vector2(580, 58)
 	layer.add_child(box)
 
 	cap = Label.new()
 	cap.position = Vector2(12, 8)
-	cap.size = Vector2(556, 50)
+	cap.size = Vector2(556, 46)
 	cap.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
 	cap.add_theme_font_override("font", font)
 	cap.add_theme_font_size_override("font_size", 10)
@@ -73,7 +73,7 @@ func _ready() -> void:
 
 	hint = Label.new()
 	hint.text = "TAP / SPACE - NEXT      ESC - SKIP"
-	hint.position = Vector2(30, 352)
+	hint.position = Vector2(30, 344)
 	hint.add_theme_font_override("font", font)
 	hint.add_theme_font_size_override("font_size", 8)
 	hint.add_theme_color_override("font_color", Color(0.45, 0.45, 0.48, 1))

@@ -68,7 +68,7 @@ func _draw() -> void:
 	# the page, in miniature
 	var pw: float = page.PAGE_W
 	var ph: float = page.PAGE_H
-	var s := minf(360.0 / pw, 236.0 / ph)
+	var s := minf(360.0 / pw, 208.0 / ph)
 	var ox := card.position.x + 24.0
 	var oy := card.position.y + 60.0
 	var page_rect := Rect2(ox, oy, pw * s, ph * s)
@@ -108,6 +108,6 @@ func _draw() -> void:
 	draw_string(font, Vector2(seal.position.x + 6, seal.position.y + 30), "LAV", HORIZONTAL_ALIGNMENT_LEFT, -1, 9, PAPER)
 	draw_string(font, Vector2(seal.position.x + 6, seal.position.y + 41), "YA", HORIZONTAL_ALIGNMENT_LEFT, -1, 9, PAPER)
 
-	draw_string(font, Vector2(card.position.x + 18, card.position.y + 300),
+	draw_string(font, Vector2(card.position.x + 18, card.position.y + 306),
 		"M / ESC  -  BACK TO THE PAGE", HORIZONTAL_ALIGNMENT_LEFT, -1, 8,
 		Color(0.35, 0.35, 0.38, 1))
