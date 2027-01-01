@@ -6,11 +6,17 @@ const INK := Color(0.05, 0.05, 0.06, 1)
 const RED := Color(0.78, 0.16, 0.12, 1)
 
 var p: CharacterBody2D
+var _tex: Texture2D
+var _tex_ready := false
 var t := 0.0
 
 
 func _process(delta: float) -> void:
 	t += delta
+	if not _tex_ready:
+		_tex_ready = true
+		if ResourceLoader.exists("res://assets/textures/brush_stroke_01.png"):
+			_tex = load("res://assets/textures/brush_stroke_01.png")
 	queue_redraw()
 
 
