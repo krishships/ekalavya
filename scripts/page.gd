@@ -109,6 +109,7 @@ var _dust_t := 0.0
 var _end_layer: CanvasLayer
 var _bodies: Array = []
 var barriers: Array = []
+var _pool: Array = []
 var _ledges_draw: Array = []
 var _floor_draw := []
 var _busy := false
@@ -134,6 +135,7 @@ func _ready() -> void:
 	fx.z_index = 5
 	add_child(fx)
 
+	_build_pool()
 	_build_player()
 	_build_camera()
 	_build_hud()
@@ -186,11 +188,14 @@ func _load_panel(i: int) -> void:
 	var fx1: float = fl[1]
 	_floor_draw = [[fx0, fx1]]
 
-	# floor
+	# the solid bodies are reused, never rebuilt: no physics churn per panel
+	for q in _pool:
+		q["cs"].disabled = true
+	var slot := 0
 	if fx1 > fx0:
-		_bodies.append(_solid(Vector2((fx0 + fx1) * 0.5, FLOOR_Y + 14.0), Vector2(fx1 - fx0, 28.0), false))
+		_place(slot, Vector2((fx0 + fx1) * 0.5, FLOOR_Y + 14.0), Vector2(fx1 - fx0, 28.0), false)
+		slot += 1
 
-	# ledges: one-way, so you can hop up through them
 	_ledges_draw.clear()
 	for k in p["ledges"].size():
 		var l: Array = p["ledges"][k]
@@ -198,9 +203,10 @@ func _load_panel(i: int) -> void:
 		var w: float = l[2]
 		if tall:
 			var h: float = FLOOR_Y - 70.0 - float(l[1])
-			_bodies.append(_solid(Vector2(l[0], float(l[1]) + h * 0.5), Vector2(w, h), false))
+			_place(slot, Vector2(l[0], float(l[1]) + h * 0.5), Vector2(w, h), false)
 		else:
-			_bodies.append(_solid(Vector2(l[0], float(l[1])), Vector2(w, 12.0), true))
+			_place(slot, Vector2(l[0], float(l[1])), Vector2(w, 12.0), true)
+		slot += 1
 		_ledges_draw.append({"x": l[0], "y": l[1], "w": w, "tall": tall})
 
 	ice_zone = Rect2(0, FLOOR_Y - 70.0, PANEL_W, 90.0) if bool(p["ice"]) else Rect2()
@@ -242,6 +248,27 @@ func _load_panel(i: int) -> void:
 	_update_hud()
 	_save()
 	queue_redraw()
+
+
+func _build_pool() -> void:
+	for i in 12:
+		var body := StaticBody2D.new()
+		var cs := CollisionShape2D.new()
+		var rect := RectangleShape2D.new()
+		cs.shape = rect
+		body.add_child(cs)
+		add_child(body)
+		cs.disabled = true
+		_pool.append({"body": body, "cs": cs, "rect": rect})
+
+
+func _place(i: int, pos: Vector2, size: Vector2, one_way: bool) -> void:
+	var q: Dictionary = _pool[i]
+	q["body"].position = pos
+	q["rect"].size = size
+	q["cs"].one_way_collision = one_way
+	q["cs"].one_way_collision_margin = 6.0
+	q["cs"].disabled = false
 
 
 func _solid(pos: Vector2, size: Vector2, one_way: bool) -> StaticBody2D:
@@ -671,6 +698,13 @@ func _on_landed() -> void:
 	_shake = maxf(_shake, 1.2)
 
 
+func _hit_stop(t: float = 0.05, scale: float = 0.05) -> void:
+	# a few frames of stillness; the timer ignores time_scale so it always ends
+	Engine.time_scale = scale
+	var timer := get_tree().create_timer(t, true, false, true)
+	timer.timeout.connect(func(): Engine.time_scale = 1.0)
+
+
 func _on_dash() -> void:
 	if fx:
 		fx.dust(player.global_position, -player.facing)
@@ -704,8 +738,7 @@ func _on_shot(from: Vector2, dir: int) -> void:
 					fx.burst(b.global_position + Vector2(0, -44), INK)
 				b.die()
 				_shake = 2.0
-				_hitstop = 0.04
-				Engine.time_scale = 0.08
+				_hit_stop(0.04, 0.08)
 				return
 
 	if best:
@@ -717,9 +750,7 @@ func _on_shot(from: Vector2, dir: int) -> void:
 		_sfx.volume_db = -6.0
 		_sfx.pitch_scale = 1.2
 		_sfx.play()
-		# hit stop: three frames of stillness, then the ink settles
-		_hitstop = 0.05
-		Engine.time_scale = 0.05
+		_hit_stop()
 		_shake = 3.0
 
 
@@ -811,6 +842,11 @@ func _draw() -> void:
 	draw_rect(Rect2(-80, -80, PANEL_W + 160, PANEL_H + 160), PAPER_BG, true)
 	draw_rect(Rect2(0, 0, PANEL_W, PANEL_H), PAPER, true)
 
+	# three flat washes of distance behind everything: sky, far ridge, mist
+	draw_rect(Rect2(0, 0, PANEL_W, 120.0), Color(0.05, 0.05, 0.06, 0.035), true)
+	draw_rect(Rect2(0, 120.0, PANEL_W, 70.0), Color(0.05, 0.05, 0.06, 0.025), true)
+	draw_rect(Rect2(0, FLOOR_Y - 46.0, PANEL_W, 46.0), Color(0.98, 0.976, 0.96, 0.55), true)
+
 	# far hills and trees, faint
 	Ink.hill(self, 200.0, FLOOR_Y, 380.0, 150.0, Color(0.05, 0.05, 0.06, 0.07))
 	Ink.hill(self, 480.0, FLOOR_Y, 400.0, 190.0, Color(0.05, 0.05, 0.06, 0.05))
@@ -871,6 +907,28 @@ func _draw() -> void:
 		for i in 5:
 			var sx := 60.0 + float(i) * 120.0
 			draw_line(Vector2(sx, FLOOR_Y - 2.0), Vector2(sx + 46.0, FLOOR_Y - 2.0), Color(0.55, 0.72, 0.92, 0.55), 2.0)
+
+	# a few ink splatters, seeded by the panel so they stay put
+	var rng := RandomNumberGenerator.new()
+	rng.seed = 1000 + cur_panel * 7
+	for i in 14:
+		var sp := Vector2(rng.randf_range(20.0, PANEL_W - 20.0), rng.randf_range(20.0, FLOOR_Y - 30.0))
+		var sr := rng.randf_range(0.8, 2.6)
+		draw_circle(sp, sr, Color(0.05, 0.05, 0.06, 0.10))
+		for q in 3:
+			var a := rng.randf_range(0.0, TAU)
+			var d := rng.randf_range(4.0, 14.0)
+			draw_circle(sp + Vector2(cos(a), sin(a)) * d, sr * 0.5, Color(0.05, 0.05, 0.06, 0.07))
+
+	# reeds along the floor line
+	var rx := 14.0
+	while rx < PANEL_W - 14.0:
+		if fmod(rx * 1.7, 5.0) < 1.6:
+			var rh := 7.0 + fmod(rx * 3.1, 9.0)
+			draw_colored_polygon(PackedVector2Array([
+				Vector2(rx, FLOOR_Y), Vector2(rx + 2.2, FLOOR_Y), Vector2(rx + 5.0, FLOOR_Y - rh)]),
+				Color(0.05, 0.05, 0.06, 0.55))
+		rx += 9.0
 
 	# the way out of this panel, drawn so it is never a guess
 	_draw_exit(p)
