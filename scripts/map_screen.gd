@@ -57,7 +57,7 @@ func _draw() -> void:
 	draw_rect(card.grow(-6), Color(0.05, 0.05, 0.06, 0.30), false, 1.0)
 
 	draw_string(font, Vector2(card.position.x + 18, card.position.y + 26),
-		"THE PAGE - ACT I", HORIZONTAL_ALIGNMENT_LEFT, -1, 15, INK)
+		"THE PAGE - ACT I  ( PAGE %d / 2 )" % (page.cur_panel / 6 + 1), HORIZONTAL_ALIGNMENT_LEFT, -1, 15, INK)
 	draw_string(font, Vector2(card.position.x + 18, card.position.y + 42),
 		"READ RIGHT TO LEFT, TOP TO BOTTOM", HORIZONTAL_ALIGNMENT_LEFT, -1, 8,
 		Color(0.35, 0.35, 0.38, 1))
@@ -66,7 +66,8 @@ func _draw() -> void:
 		return
 
 	# the page, in miniature: six panels, read right to left then down
-	var rects: Array = page.MAP_RECTS
+	var rects: Array = page.map_rects()
+	var base: int = (page.cur_panel / 6) * 6
 	var s := 0.52
 	var ox := card.position.x + 22.0
 	var oy := card.position.y + 58.0
@@ -74,8 +75,8 @@ func _draw() -> void:
 		var r: Rect2 = rects[i]
 		var mr := Rect2(ox + (r.position.x - 110.0) * s, oy + (r.position.y - 12.0) * s,
 			r.size.x * s, r.size.y * s)
-		var done: bool = i < visited.size() and bool(visited[i])
-		var here: bool = i == current
+		var done: bool = (base + i) < visited.size() and bool(visited[base + i])
+		var here: bool = (base + i) == current
 		draw_rect(mr, INK if done else Color(0.98, 0.976, 0.96, 1), true)
 		draw_rect(mr, INK, false, 1.5)
 		if here:

@@ -44,7 +44,10 @@ func _process(delta: float) -> bool:
 			# walk toward the gap in the floor
 			var drop: Rect2 = p["drop"]
 			dir = -1.0 if drop.position.x < 320.0 else 1.0
-		if cur >= 5:
+		if String(p["exit"]) == "none":
+			# the page only turns when the panel is cleared: go for the enemies
+			pass
+		if cur >= 11:
 			print("REACHED THE LAST PANEL in %d frames" % frames)
 			done = true
 			return true
@@ -56,11 +59,30 @@ func _process(delta: float) -> bool:
 		Input.action_press("ui_right")
 		Input.action_release("ui_left")
 
+	# on a clear-the-panel screen, walk to the nearest enemy and shoot it
+	var page_enemies: Array = page.get("enemies")
+	var target := 99999.0
+	var tx := 0.0
+	var clearing: bool = String(page.PANELS[cur]["exit"]) == "none"
+	if clearing:
+		for e in page_enemies:
+			if is_instance_valid(e) and e.alive:
+				var d: float = e.global_position.x - player.global_position.x
+				if absf(d) < absf(target):
+					target = d
+					tx = e.global_position.x
+	if clearing and absf(target) < 99998.0:
+		dir = 1.0 if target > 0.0 else -1.0
+		if absf(target) < 300.0 and page.get("has_bow"):
+			player.shoot()
+
 	# hop when something blocks the way
 	jump_cd = maxf(0.0, jump_cd - delta)
 	if player.is_on_floor() and absf(player.velocity.x) < 4.0 and jump_cd <= 0.0:
 		Input.action_press("ui_accept")
 		jump_cd = 0.5
+		if page.get("has_bow"):
+			player.shoot()
 	Input.action_release("ui_accept")
 
 	if absf(player.global_position.x - last_x) < 0.4:
@@ -69,8 +91,8 @@ func _process(delta: float) -> bool:
 		stuck = 0
 		last_x = player.global_position.x
 
-	if frames > 6000 or stuck > 400:
-		print("STUCK in panel %d at %s after %d frames" % [cur + 1, player.global_position, frames])
+	if frames > 14000 or stuck > 400:
+		print("STUCK in panel %d at %s after %d frames  state=%s vel=%s ts=%.2f busy=%s" % [cur + 1, player.global_position, frames, player.state, player.velocity, Engine.time_scale, page.get("_busy")])
 		done = true
 		return true
 	return false

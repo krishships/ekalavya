@@ -12,17 +12,17 @@ const PAPER := Color(0.98, 0.976, 0.96, 1)
 
 const PANELS := [
 	{"x": 0.0, "art": "gate", "hold": 2.2, "snap": 0.20,
-	 "cap": "Eleven days from the Nishada hills to Hastinapura. He is a boy with a bamboo bow, and the gate is taller than the sky."},
+	 "cap": "Son of Hiranyadhanus, king of the Nishadas. Dark of skin, matted hair, rags and a bow. Eleven days from the forest hills to Hastinapura."},
 	{"x": 640.0, "art": "refusal", "hold": 2.0, "snap": 0.20,
-	 "cap": "\"We do not teach Nishadas.\" Drona says it without looking up. The way you would shoo a dog off a step."},
+	 "cap": "\"I cannot take a Nishada as a pupil. He might in time excel all my high-born sons.\" Drona does not look up. The way you shoo a dog off a step."},
 	{"x": 1280.0, "art": "clay", "hold": 2.4, "snap": 0.18,
-	 "cap": "So he makes his own teacher out of clay, in the forest, and bows to it every morning before dawn."},
+	 "cap": "So he builds his own teacher out of clay in the forest, and bows to it every morning before dawn, and shoots before it until his fingers know the way."},
 	{"x": 1920.0, "art": "dog", "hold": 1.6, "snap": 0.15,
-	 "cap": "The Pandavas' hound finds him and barks. Seven arrows leave his bow, one holding each tooth open. The dog is not hurt."},
+	 "cap": "The Pandavas' hound finds him and barks. Seven arrows are in its mouth before it can shut it. Not one drop of blood. Not one."},
 	{"x": 2560.0, "art": "thumb", "hold": 2.1, "snap": 0.22,
-	 "cap": "Arjuna complains. Drona comes for his fee. \"Give me your right thumb.\" He does not argue. He gives it."},
+	 "cap": "Arjuna complains. Drona comes for his fee: \"Give me your right thumb.\" With a cheerful face, without a word, he cuts it off and gives it."},
 	{"x": 3200.0, "art": "bow", "hold": 2.8, "snap": 0.25,
-	 "cap": "He is still the best archer in the forest. He simply learns to shoot with the fingers that are left."},
+	 "cap": "He is still the best archer in the forest. He learns to shoot with the fingers that are left. He is still a king. He is still the one they feared."},
 ]
 
 var font: Font

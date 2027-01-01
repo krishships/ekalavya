@@ -43,6 +43,35 @@ const PANELS := [
 	 "floor": [0.0, 640.0],
 	 "ledges": [[90, 280, 64], [210, 240, 64], [330, 200, 64], [450, 240, 64], [330, 150, 64]],
 	 "pillars": [2], "drop": Rect2(), "enemies": [[330, 320, 120, 520, "boss"], [210, 240, 150, 270, "hopper"], [450, 240, 390, 510, "patrol"]]},
+	{"name": "II - THE RIDGE", "ice": false, "exit": "left", "entry": Vector2(566, 290),
+	 "floor": [0.0, 640.0],
+	 "ledges": [[110, 280, 64], [230, 240, 64], [350, 200, 64], [470, 240, 64], [560, 280, 64]],
+	 "pillars": [], "drop": Rect2(), "enemies": [[350, 200, 250, 450, "hopper"]]},
+
+	{"name": "II - THE LONG DROP", "ice": true, "exit": "down", "entry": Vector2(566, 290),
+	 "floor": [120.0, 640.0],
+	 "ledges": [[220, 280, 64], [340, 240, 64], [460, 200, 64], [560, 240, 64]],
+	 "pillars": [], "drop": Rect2(-60, 336, 180, 120), "enemies": []},
+
+	{"name": "II - THE WATCHERS", "ice": false, "exit": "right", "entry": Vector2(40, -50),
+	 "floor": [0.0, 640.0],
+	 "ledges": [[90, 280, 64], [210, 240, 64], [330, 200, 64], [450, 240, 64], [560, 280, 64]],
+	 "pillars": [], "drop": Rect2(), "enemies": [[210, 240, 150, 270, "hopper"], [450, 240, 390, 510, "hopper"]]},
+
+	{"name": "II - THE SHAFT", "ice": false, "exit": "down", "entry": Vector2(60, 290),
+	 "floor": [0.0, 520.0],
+	 "ledges": [[90, 280, 64], [210, 240, 64], [330, 200, 64], [450, 240, 64]],
+	 "pillars": [2], "drop": Rect2(520, 336, 140, 120), "enemies": []},
+
+	{"name": "II - THE SEALS", "ice": false, "exit": "left", "entry": Vector2(40, -50),
+	 "floor": [0.0, 640.0],
+	 "ledges": [[110, 280, 64], [230, 240, 64], [350, 200, 64], [470, 240, 64], [560, 280, 64]],
+	 "pillars": [], "drop": Rect2(), "enemies": [[350, 200, 250, 450, "patrol"]]},
+
+	{"name": "II - THE LAST WALL", "ice": false, "exit": "none", "entry": Vector2(566, 290),
+	 "floor": [0.0, 640.0],
+	 "ledges": [[90, 280, 64], [210, 240, 64], [330, 200, 64], [450, 240, 64], [330, 150, 64]],
+	 "pillars": [2], "drop": Rect2(), "enemies": [[330, 320, 120, 520, "boss"], [210, 240, 150, 270, "hopper"]]},
 ]
 
 ## where the map draws each panel: the same page, two columns, read right to left
@@ -186,7 +215,7 @@ func _load_panel(i: int) -> void:
 
 	# the finale: an ink wall across the floor, broken only by an arrow
 	barriers.clear()
-	if i == 5:
+	if i == 5 or i == 9 or i == 11:
 		var bar := StaticBody2D.new()
 		bar.set_script(load("res://scripts/barrier.gd"))
 		bar.setup(Vector2(330, FLOOR_Y), Vector2(26, 86))
@@ -279,7 +308,6 @@ func _on_pickup(body: Node, kind: String) -> void:
 			bow_item.queue_free()
 			bow_item = null
 		_update_hud()
-		_show_end()
 
 
 func _save() -> void:
@@ -306,9 +334,18 @@ func _restart() -> void:
 	_goto_panel(0)
 
 
+func map_rects() -> Array:
+	var base := (cur_panel / 6) * 6
+	var out: Array = []
+	for k in 6:
+		out.append(MAP_RECTS[k])
+	return out
+
+
 func _update_hud() -> void:
-	hud.text = "PANEL %d / 6   -   %s   -   %s" % [cur_panel + 1, PANELS[cur_panel]["name"],
-		"BOW" if has_bow else "NO BOW"]
+	var pg := cur_panel / 6 + 1
+	var pn := cur_panel % 6 + 1
+	hud.text = "PAGE %d   -   PANEL %d / 6   -   %s   -   %s" % [pg, pn, PANELS[cur_panel]["name"], "BOW" if has_bow else "NO BOW"]
 
 
 func _goto_panel(i: int) -> void:
@@ -585,6 +622,20 @@ func _process(delta: float) -> void:
 		if _dust_t <= 0.0:
 			_dust_t = 0.05
 			fx.dust(player.global_position, -player.facing)
+
+	# a page is cleared when its last panel has no enemy left: turn the page
+	if cur_panel % 6 == 5:
+		var left := 0
+		for e in enemies:
+			if is_instance_valid(e) and e.alive:
+				left += 1
+		if left == 0:
+			if cur_panel == PANELS.size() - 1:
+				if _end_layer == null:
+					_show_end()
+			else:
+				_goto_panel(cur_panel + 1)
+			return
 
 	var p: Dictionary = PANELS[cur_panel]
 	var exit_kind: String = p["exit"]
