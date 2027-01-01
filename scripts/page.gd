@@ -83,6 +83,11 @@ var _ledges_draw: Array = []
 var _floor_draw := []
 var _busy := false
 var _vignette: TextureRect
+var _shake := 0.0
+var _hitstop := 0.0
+var _jit_t := 0.0
+var _jit_off := Vector2.ZERO
+var _jit_on := false
 
 
 func _ready() -> void:
@@ -500,6 +505,27 @@ func _process(delta: float) -> void:
 	if player == null or _busy:
 		return
 
+	# screen shake decays fast
+	if _shake > 0.0:
+		_shake = maxf(0.0, _shake - delta * 6.0)
+		camera.offset = Vector2(randf_range(-1, 1), randf_range(-1, 1)) * _shake
+	else:
+		camera.offset = Vector2.ZERO
+
+	# the ink edge breathes: 0.4-1.2 px of hand jitter at 7 fps
+	_jit_t += delta
+	if _jit_t >= 0.14:
+		_jit_t = 0.0
+		_jit_off = Vector2(randf_range(-1.1, 1.1), randf_range(-1.1, 1.1))
+		_jit_on = true
+		queue_redraw()
+
+	# hit stop: the frame freezes for a few ticks when an arrow lands
+	if _hitstop > 0.0:
+		_hitstop -= delta
+		if _hitstop <= 0.0:
+			Engine.time_scale = 1.0
+
 	player.on_ice = ice_zone.has_point(player.global_position + Vector2(0, -4))
 
 	if player.state == "dash":
@@ -544,6 +570,7 @@ func _process(delta: float) -> void:
 func _on_landed() -> void:
 	if fx:
 		fx.dust(player.global_position, 0)
+	_shake = maxf(_shake, 1.2)
 
 
 func _on_dash() -> void:
@@ -570,13 +597,19 @@ func _on_shot(from: Vector2, dir: int) -> void:
 	if best:
 		if fx:
 			fx.burst(best.global_position + Vector2(0, -14), RED)
+			fx.burst(best.global_position + Vector2(0, -14), INK)
 		best.die()
+		# hit stop: three frames of stillness, then the ink settles
+		_hitstop = 0.05
+		Engine.time_scale = 0.05
+		_shake = 3.0
 
 
 func _knock_back() -> void:
 	if player == null:
 		return
 	player.velocity = Vector2(-120.0 * float(player.facing), -190.0)
+	_shake = 2.5
 	if fx:
 		fx.burst(player.global_position + Vector2(0, -20), RED)
 
@@ -716,5 +749,6 @@ func _draw() -> void:
 	# the way out of this panel, drawn so it is never a guess
 	_draw_exit(p)
 
-	# the panel frame, right at the screen edge
-	draw_rect(Rect2(0, 0, PANEL_W, PANEL_H), INK, false, 6.0)
+	# the panel frame, right at the screen edge, with a breath of hand jitter
+	var j := _jit_off if _jit_on else Vector2.ZERO
+	draw_rect(Rect2(j.x, j.y, PANEL_W, PANEL_H), INK, false, 6.0)

@@ -11,17 +11,17 @@ const RED := Color(0.78, 0.16, 0.12, 1)
 const PAPER := Color(0.98, 0.976, 0.96, 1)
 
 const PANELS := [
-	{"x": 0.0, "art": "gate",
+	{"x": 0.0, "art": "gate", "hold": 2.2, "snap": 0.20,
 	 "cap": "Eleven days from the Nishada hills to Hastinapura. He is a boy with a bamboo bow, and the gate is taller than the sky."},
-	{"x": 640.0, "art": "refusal",
+	{"x": 640.0, "art": "refusal", "hold": 2.0, "snap": 0.20,
 	 "cap": "\"We do not teach Nishadas.\" Drona says it without looking up. The way you would shoo a dog off a step."},
-	{"x": 1280.0, "art": "clay",
+	{"x": 1280.0, "art": "clay", "hold": 2.4, "snap": 0.18,
 	 "cap": "So he makes his own teacher out of clay, in the forest, and bows to it every morning before dawn."},
-	{"x": 1920.0, "art": "dog",
+	{"x": 1920.0, "art": "dog", "hold": 1.6, "snap": 0.15,
 	 "cap": "The Pandavas' hound finds him and barks. Seven arrows leave his bow, one holding each tooth open. The dog is not hurt."},
-	{"x": 2560.0, "art": "thumb",
+	{"x": 2560.0, "art": "thumb", "hold": 2.1, "snap": 0.22,
 	 "cap": "Arjuna complains. Drona comes for his fee. \"Give me your right thumb.\" He does not argue. He gives it."},
-	{"x": 3200.0, "art": "bow",
+	{"x": 3200.0, "art": "bow", "hold": 2.8, "snap": 0.25,
 	 "cap": "He is still the best archer in the forest. He simply learns to shoot with the fingers that are left."},
 ]
 
@@ -90,7 +90,9 @@ func _show_panel(i: int) -> void:
 	cap.visible_characters = 0
 	var target := Vector2(float(PANELS[i]["x"]) + PW * 0.5, PH * 0.5)
 	var tw := create_tween()
-	tw.tween_property(camera, "position", target, 0.7).set_trans(Tween.TRANS_CUBIC).set_ease(Tween.EASE_OUT)
+	# staggered beats: a quick snap in, then a long hold with a slow drift
+	tw.tween_property(camera, "position", target, float(PANELS[i]["snap"])).set_trans(Tween.TRANS_CUBIC).set_ease(Tween.EASE_OUT)
+	tw.tween_property(camera, "position", target + Vector2(6.0, 0.0), float(PANELS[i]["hold"]))
 
 
 func _advance() -> void:
@@ -117,7 +119,7 @@ func _process(delta: float) -> void:
 		hold = 0.0
 	else:
 		hold += delta
-		if hold > 6.0:
+		if hold > float(PANELS[idx]["hold"]) + 2.0:
 			_advance()
 	queue_redraw()
 
