@@ -27,7 +27,7 @@ const PANELS := [
 	{"name": "THE GALLERY", "ice": false, "exit": "right", "entry": Vector2(40, -50),
 	 "floor": [0.0, 640.0],
 	 "ledges": [[90, 280, 64], [210, 240, 64], [330, 200, 64], [450, 240, 64], [560, 280, 64]],
-	 "pillars": [], "drop": Rect2(), "enemies": [[210, 240, 150, 270], [450, 240, 390, 510]]},
+	 "pillars": [], "drop": Rect2(), "enemies": [[210, 240, 150, 270, "patrol"], [450, 240, 390, 510, "hopper"]]},
 
 	{"name": "THE CLIMB", "ice": true, "exit": "down", "entry": Vector2(60, 290),
 	 "floor": [0.0, 520.0],
@@ -39,10 +39,10 @@ const PANELS := [
 	 "ledges": [[110, 280, 64], [230, 240, 64], [350, 200, 64], [470, 240, 64], [560, 280, 64]],
 	 "pillars": [], "drop": Rect2(), "enemies": []},
 
-	{"name": "THE BOW", "ice": false, "exit": "none", "entry": Vector2(566, 290),
+	{"name": "THE LAST PANEL", "ice": false, "exit": "none", "entry": Vector2(566, 290),
 	 "floor": [0.0, 640.0],
 	 "ledges": [[90, 280, 64], [210, 240, 64], [330, 200, 64], [450, 240, 64], [330, 150, 64]],
-	 "pillars": [2], "drop": Rect2(), "enemies": []},
+	 "pillars": [2], "drop": Rect2(), "enemies": [[210, 240, 150, 270, "hopper"], [450, 240, 390, 510, "patrol"]]},
 ]
 
 ## where the map draws each panel: the same page, two columns, read right to left
@@ -79,6 +79,7 @@ var fx: Node2D
 var _dust_t := 0.0
 var _end_layer: CanvasLayer
 var _bodies: Array = []
+var barriers: Array = []
 var _ledges_draw: Array = []
 var _floor_draw := []
 var _busy := false
@@ -128,7 +129,13 @@ func _ready() -> void:
 	add_child(fl)
 	fl.add_child(fade)
 
-	_load_panel(0)
+	var sv := _load_save()
+	if sv.has("panel"):
+		visited = sv.get("visited", visited)
+		has_bow = bool(sv.get("bow", false))
+		_load_panel(clampi(int(sv["panel"]), 0, PANELS.size() - 1))
+	else:
+		_load_panel(0)
 
 
 # ------------------------------------------------------------------ the panel
@@ -171,17 +178,24 @@ func _load_panel(i: int) -> void:
 	for e in p["enemies"]:
 		var en := Area2D.new()
 		en.set_script(load("res://scripts/enemy.gd"))
-		en.setup(e[0], e[1] - 2.0, e[2], e[3])
+		en.setup(e[0], e[1] - 2.0, e[2], e[3], String(e[4]) if e.size() > 4 else "patrol")
 		add_child(en)
 		enemies.append(en)
 		_bodies.append(en)
 
+	# the finale: an ink wall across the floor, broken only by an arrow
+	barriers.clear()
+	if i == 5:
+		var bar := StaticBody2D.new()
+		bar.set_script(load("res://scripts/barrier.gd"))
+		bar.setup(Vector2(330, FLOOR_Y), Vector2(26, 86))
+		add_child(bar)
+		barriers.append(bar)
+		_bodies.append(bar)
+
 	if i == 4:
 		var cl: Array = p["ledges"][2]
 		chest_item = _make_pickup("chest", Vector2(cl[0], cl[1] - 22.0))
-	elif i == 5:
-		var bl: Array = p["ledges"][4]
-		bow_item = _make_pickup("bow", Vector2(bl[0], bl[1] - 22.0))
 
 	var entry: Vector2 = p["entry"]
 	player.global_position = Vector2(entry.x, entry.y)
@@ -196,6 +210,7 @@ func _load_panel(i: int) -> void:
 		_sfx.stream = _snd_panel
 		_sfx.play()
 	_update_hud()
+	_save()
 	queue_redraw()
 
 
@@ -247,6 +262,10 @@ func _on_pickup(body: Node, kind: String) -> void:
 			fx.burst(chest_item.global_position, RED)
 			chest_item.queue_free()
 			chest_item = null
+		has_bow = true
+		_update_hud()
+		_hint.text = "X / SHOOT  -  THE BOW IS YOURS"
+		_hint_t = 5.0
 		return
 	if kind == "bow":
 		if has_bow:
@@ -260,6 +279,30 @@ func _on_pickup(body: Node, kind: String) -> void:
 			bow_item = null
 		_update_hud()
 		_show_end()
+
+
+func _save() -> void:
+	var f := FileAccess.open("user://ekalavya.save", FileAccess.WRITE)
+	if f:
+		f.store_var({"panel": cur_panel, "visited": visited, "bow": has_bow})
+
+
+func _load_save() -> Dictionary:
+	if not FileAccess.file_exists("user://ekalavya.save"):
+		return {}
+	var f := FileAccess.open("user://ekalavya.save", FileAccess.READ)
+	if f == null:
+		return {}
+	var v = f.get_var()
+	return v if v is Dictionary else {}
+
+
+func _restart() -> void:
+	DirAccess.remove_absolute("user://ekalavya.save")
+	visited.fill(false)
+	has_bow = false
+	chest_opened = false
+	_goto_panel(0)
 
 
 func _update_hud() -> void:
@@ -594,6 +637,18 @@ func _on_shot(from: Vector2, dir: int) -> void:
 		if absf(dx) < best_d:
 			best_d = absf(dx)
 			best = e
+	for b in barriers:
+		if is_instance_valid(b) and b.alive:
+			var bdx: float = b.global_position.x - from.x
+			if signf(bdx) == float(dir) and absf(bdx) < 340.0 and absf(b.global_position.y - 44.0 - from.y) < 80.0:
+				if fx:
+					fx.burst(b.global_position + Vector2(0, -44), INK)
+				b.die()
+				_shake = 2.0
+				_hitstop = 0.04
+				Engine.time_scale = 0.08
+				return
+
 	if best:
 		if fx:
 			fx.burst(best.global_position + Vector2(0, -14), RED)
@@ -646,6 +701,9 @@ func _unhandled_input(event: InputEvent) -> void:
 			return
 		if event.keycode == KEY_SHIFT or event.keycode == KEY_C:
 			player.start_dash()
+			return
+		if event.keycode == KEY_R:
+			_restart()
 			return
 
 

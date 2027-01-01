@@ -10,15 +10,22 @@ var right_x := 100.0
 var dir := 1.0
 var speed := 26.0
 var alive := true
+var kind := "patrol"   # patrol | hopper
+var _hop_t := 0.0
+var _base_y := 0.0
 var _t := 0.0
 var _hurt_t := 0.0
 var _dead_t := 0.0
 
 
-func setup(x: float, y: float, l: float, r: float) -> void:
+func setup(x: float, y: float, l: float, r: float, k: String = "patrol") -> void:
 	position = Vector2(x, y)
+	_base_y = y
 	left_x = l
 	right_x = r
+	kind = k
+	if kind == "hopper":
+		speed = 46.0
 
 
 func _ready() -> void:
@@ -49,6 +56,10 @@ func _physics_process(delta: float) -> void:
 	if not alive:
 		return
 	position.x += dir * speed * delta
+	if kind == "hopper":
+		# hops in an arc, so it is a timing problem rather than a target
+		_hop_t += delta * 2.6
+		position.y = _base_y - absf(sin(_hop_t)) * 26.0
 	if position.x <= left_x:
 		dir = 1.0
 	elif position.x >= right_x:
@@ -74,6 +85,10 @@ func _draw() -> void:
 	draw_colored_polygon(pts, col)
 
 	# two white eyes, looking where it walks
+	if kind == "hopper":
+		# a horn and a wider mouth so the two kinds read apart at a glance
+		draw_colored_polygon(PackedVector2Array([
+			Vector2(-6.0 * dir, -h * 1.8), Vector2(6.0 * dir, -h * 1.8), Vector2(0.0, -h * 2.6)]), col)
 	var eye := Vector2(4.0 * dir, -h - 1.0 - hop * 0.4)
 	draw_circle(eye + Vector2(-4, 0), 2.6, Color(0.98, 0.976, 0.96, 1))
 	draw_circle(eye + Vector2(4, 0), 2.6, Color(0.98, 0.976, 0.96, 1))
