@@ -120,15 +120,24 @@ var _jit_t := 0.0
 var _jit_off := Vector2.ZERO
 var _jit_on := false
 var _fx_on := true
+var _volume := 80
 
 
 func _ready() -> void:
 	font = load("res://assets/fonts/PixelOperator8-Bold.ttf")
+	var cfg := preload("res://scripts/settings.gd").read_cfg()
+	_fx_on = bool(cfg["shake"])
+	_volume = int(cfg["volume"])
 	_snd_panel = load("res://assets/sounds/coin.wav")
 	_sfx = AudioStreamPlayer.new()
 	add_child(_sfx)
 	visited.resize(PANELS.size())
 	visited.fill(false)
+
+	var wind := Node2D.new()
+	wind.set_script(load("res://scripts/wind.gd"))
+	wind.z_index = -1
+	add_child(wind)
 
 	fx = Node2D.new()
 	fx.set_script(load("res://scripts/fx.gd"))
@@ -515,8 +524,8 @@ func _touch_button(text: String, pos: Vector2, parent: Node) -> Button:
 	var b := Button.new()
 	b.text = text
 	b.position = pos
-	b.size = Vector2(46, 44)
-	b.custom_minimum_size = Vector2(46, 44)
+	b.size = Vector2(58, 54)
+	b.custom_minimum_size = Vector2(58, 54)
 	b.add_theme_font_override("font", font)
 	b.add_theme_font_size_override("font_size", 12)
 	b.focus_mode = Control.FOCUS_NONE
@@ -532,7 +541,7 @@ func _build_audio() -> void:
 	if stream is AudioStreamMP3:
 		stream.loop = true
 	_music.stream = stream
-	_music.volume_db = -12.0
+	_music.volume_db = -22.0 + float(_volume) * 0.14
 	add_child(_music)
 	_music.play()
 

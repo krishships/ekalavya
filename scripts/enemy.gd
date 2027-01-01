@@ -64,9 +64,16 @@ func _physics_process(delta: float) -> void:
 		return
 	position.x += dir * speed * delta
 	if kind == "hopper":
-		# hops in an arc, so it is a timing problem rather than a target
-		_hop_t += delta * 2.6
-		position.y = _base_y - absf(sin(_hop_t)) * 26.0
+		# crouch, then hop: the crouch is the tell so the hop can be read
+		_hop_t += delta
+		var cyc := fmod(_hop_t, 1.3)
+		if cyc < 0.30:
+			position.y = _base_y + 2.0
+		elif cyc < 0.85:
+			var k := (cyc - 0.30) / 0.55
+			position.y = _base_y - sin(k * PI) * 30.0
+		else:
+			position.y = _base_y
 	if position.x <= left_x:
 		dir = 1.0
 	elif position.x >= right_x:

@@ -58,9 +58,13 @@ func _ready() -> void:
 	credits.pressed.connect(_on_credits)
 	add_child(credits)
 
+	var settings := _big_button("SETTINGS", Vector2(220, 284))
+	settings.pressed.connect(_on_settings)
+	add_child(settings)
+
 	var foot := Label.new()
 	foot.text = BUILD + "   -   ARROWS / A-D  MOVE   SPACE  JUMP   SHIFT  DASH   DOWN  SLIDE"
-	foot.position = Vector2(0, 336)
+	foot.position = Vector2(0, 342)
 	foot.size = Vector2(640, 16)
 	foot.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
 	foot.add_theme_font_override("font", font)
@@ -127,6 +131,15 @@ func _on_play() -> void:
 	_sfx.stream = _tap
 	_sfx.play()
 	get_tree().change_scene_to_file(PAGE)
+
+
+func _on_settings() -> void:
+	_sfx.stream = _tap
+	_sfx.play()
+	var sc := Control.new()
+	sc.set_script(load("res://scripts/settings.gd"))
+	sc.set("on_close", func(): pass)
+	add_child(sc)
 
 
 func _on_credits() -> void:

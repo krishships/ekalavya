@@ -65,11 +65,20 @@ func _draw() -> void:
 	for a in arrows:
 		var p: Vector2 = a["p"]
 		var d := signf(a["v"].x)
-		draw_line(p, p - Vector2(d * 26.0, 0), INK, 2.2, true)
-		draw_line(p, p - Vector2(d * 8.0, -3.0), INK, 2.0, true)
-		draw_line(p, p - Vector2(d * 8.0, 3.0), INK, 2.0, true)
-		# a faint speed line behind the arrow
-		draw_line(p - Vector2(d * 30.0, 0), p - Vector2(d * 60.0, 0), Color(0.05, 0.05, 0.06, 0.18), 1.2, true)
+		var k: float = clampf(1.0 - float(a["life"]) / 0.55, 0.0, 1.0)
+		# the trail fades out behind the shaft
+		for i in 5:
+			var seg := 34.0 + float(i) * 16.0
+			draw_line(p - Vector2(d * seg, 0), p - Vector2(d * (seg + 14.0), 0),
+				Color(0.05, 0.05, 0.06, 0.16 * k * (1.0 - float(i) / 6.0)), 1.4, true)
+		# shaft, head, and two fletching strokes
+		draw_line(p, p - Vector2(d * 24.0, 0), INK, 2.2, true)
+		draw_colored_polygon(PackedVector2Array([
+			p + Vector2(d * 6.0, 0), p - Vector2(d * 5.0, -4.5), p - Vector2(d * 5.0, 4.5)]), INK)
+		draw_line(p - Vector2(d * 18.0, 0), p - Vector2(d * 24.0, -4.0), INK, 1.8, true)
+		draw_line(p - Vector2(d * 18.0, 0), p - Vector2(d * 24.0, 4.0), INK, 1.8, true)
+		# a red fletching tick, the one accent colour on the arrow
+		draw_line(p - Vector2(d * 14.0, 0), p - Vector2(d * 18.0, -3.0), RED, 1.8, true)
 	for q in parts:
 		var k: float = 1.0 - float(q["life"]) / float(q["max"])
 		var c: Color = q["col"]

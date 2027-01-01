@@ -174,8 +174,8 @@ func _physics_process(delta: float) -> void:
 	_wall_stick = maxf(0.0, _wall_stick - delta)
 
 	# --- input, polled in physics so the jump lands on the same tick ---
-	var jump_pressed := Input.is_action_just_pressed("ui_accept") or Input.is_action_just_pressed("ui_up")
-	var jump_down := _jump_held or Input.is_action_pressed("ui_accept") or Input.is_action_pressed("ui_up")
+	var jump_pressed := Input.is_action_just_pressed("ui_accept") or Input.is_action_just_pressed("ui_up") or Input.is_key_pressed(KEY_Z)
+	var jump_down := _jump_held or Input.is_action_pressed("ui_accept") or Input.is_action_pressed("ui_up") or Input.is_key_pressed(KEY_Z)
 	if jump_pressed:
 		_jump_buffer = 0.14
 	if jump_down:

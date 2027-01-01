@@ -126,6 +126,9 @@ func _draw() -> void:
 	# head + topknot
 	draw_colored_polygon(Ink.ellipse(head, 6.8, 7.4), INK)
 	draw_circle(head + Vector2(-1.5, -8.5), 3.0, INK)
+	# a thin paper-white rim light on the leading edge, so the black shape reads
+	draw_arc(head, 6.2, -2.3, -0.4, 10, Color(0.98, 0.976, 0.96, 0.85), 1.6, true)
+	draw_line(neck + Vector2(4.5, 2), hip + Vector2(3.5, 0), Color(0.98, 0.976, 0.96, 0.35), 1.4, true)
 
 	# red sash at the waist
 	draw_line(hip + Vector2(-6, 1), hip + Vector2(6, 1), RED, 2.4, true)
