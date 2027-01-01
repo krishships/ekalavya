@@ -736,7 +736,8 @@ func _on_landed() -> void:
 
 
 func _hit_stop(t: float = 0.05, scale: float = 0.05) -> void:
-	_time_slow(scale, t)
+	if Engine.time_scale >= 0.99:
+		_time_slow(scale, t)
 
 
 func _on_dash() -> void:
@@ -786,11 +787,16 @@ var _chain_visited: Dictionary = {}
 
 ## One time-scale controller: hit stop and chain slow motion share it, and an
 ## older timer can never restore the scale over a newer effect.
-func _time_slow(scale: float, duration: float) -> void:
+func _time_slow(scale: float, duration: float, allow_override_longer := false) -> void:
+	# a brief hit stop must never cut short a longer slow motion
+	if not allow_override_longer and Engine.time_scale < 1.0 and scale > Engine.time_scale:
+		return
 	_ts_gen += 1
 	var g := _ts_gen
 	Engine.time_scale = scale
-	await get_tree().create_timer(duration, true, false, true).timeout
+	# process_always = false: the timer pauses with the tree (map overlay)
+	# ignore_time_scale = false: the duration is in scaled gameplay time
+	await get_tree().create_timer(duration, false, false, false).timeout
 	if g == _ts_gen:
 		Engine.time_scale = 1.0
 
@@ -810,6 +816,9 @@ func _hit_enemy(e: Node) -> void:
 		fx.burst(e.global_position + Vector2(0, -14), RED)
 		fx.burst(e.global_position + Vector2(0, -14), INK)
 	e.die()
+	if is_instance_valid(e) and e.alive:
+		_chain_visited.erase(eid)      # a multi-HP boss stays eligible
+
 	_sfx.stream = load("res://assets/sounds/explosion.wav")
 	_sfx.volume_db = -6.0
 	_sfx.pitch_scale = 1.2 + 0.12 * float(chain)
@@ -823,7 +832,7 @@ func _hit_enemy(e: Node) -> void:
 	if chain >= 3:
 		_combo_text = "INK CHAIN x%d!" % chain
 		_combo_t = 1.6
-		_time_slow(0.35, 1.1)
+		_time_slow(0.35, 1.1, true)
 	else:
 		_combo_text = "INK CHAIN x%d" % chain
 		_combo_t = 0.9
@@ -835,7 +844,7 @@ func _hit_enemy(e: Node) -> void:
 
 
 func _continue_chain(from: Node, gen: int) -> void:
-	await get_tree().create_timer(0.8, true, false, true).timeout
+	await get_tree().create_timer(0.8, false, false, false).timeout
 	if gen != _chain_gen:
 		return
 	if not is_instance_valid(from):
