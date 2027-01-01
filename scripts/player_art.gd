@@ -19,7 +19,9 @@ func _draw() -> void:
 		return
 	var st: String = p.art_state
 	var ph: float = p.art_phase
-	draw_set_transform(Vector2.ZERO, 0.0, Vector2(float(p.facing), 1))
+	# landing squash: wider and shorter for a moment after a heavy landing
+	var sq: float = p.squash
+	draw_set_transform(Vector2.ZERO, 0.0, Vector2(float(p.facing) * (1.0 + sq * 0.6), 1.0 - sq))
 
 	if st == "slide":
 		_slide()

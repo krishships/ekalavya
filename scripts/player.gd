@@ -8,7 +8,8 @@ signal dashed
 signal landed
 
 const SPEED := 132.0
-const ACCEL := 1250.0
+const ACCEL := 1800.0
+const BRAKE := 2200.0
 const AIR_ACCEL := 760.0
 const ACCEL_ICE := 240.0
 const JUMP_V := -430.0
@@ -53,6 +54,7 @@ var _wall_stick := 0.0
 var _was_on_wall := false
 var _was_on_floor := true
 var _fall_speed := 0.0
+var squash := 0.0
 var _step_t := 0.0
 var _shoot_t := 0.0
 var _hurt_cd := 0.0
@@ -165,6 +167,7 @@ func _set_height(h: float) -> void:
 
 func _physics_process(delta: float) -> void:
 	_hurt_cd = maxf(0.0, _hurt_cd - delta)
+	squash = maxf(0.0, squash - delta * 3.0)
 	_dash_cd = maxf(0.0, _dash_cd - delta)
 	_slide_cd = maxf(0.0, _slide_cd - delta)
 	_shoot_t = maxf(0.0, _shoot_t - delta)
@@ -220,6 +223,8 @@ func _physics_process(delta: float) -> void:
 		accel = ACCEL_ICE
 	elif not is_on_floor():
 		accel = AIR_ACCEL
+	elif dir == 0.0:
+		accel = BRAKE          # stop faster than you start, so it feels crisp
 	if _wall_stick > 0.0:
 		dir = 0.0
 	velocity.x = move_toward(velocity.x, dir * SPEED, accel * delta)
@@ -249,10 +254,10 @@ func _physics_process(delta: float) -> void:
 		var g := GRAVITY
 		if velocity.y < -60.0 and not jump_down:
 			g = GRAVITY * 1.9
-		elif absf(velocity.y) < 95.0 and jump_down:
-			g = GRAVITY * 0.72          # a beat of hang time at the top of the arc
+		elif absf(velocity.y) < 50.0 and jump_down:
+			g = GRAVITY * 0.72          # a crisp beat of hang time at the very top
 		elif velocity.y > 0.0:
-			g = GRAVITY * 1.08          # fall a little faster than you rise
+			g = GRAVITY * 1.45          # fall much faster than you rise: no moon jump
 		velocity.y = minf(velocity.y + g * delta, MAX_FALL)
 		if wall_sliding:
 			velocity.y = minf(velocity.y, WALL_SLIDE_V)
@@ -276,6 +281,7 @@ func _physics_process(delta: float) -> void:
 	move_and_slide()
 
 	if is_on_floor() and not _was_on_floor and _fall_speed > 120.0:
+		squash = clampf(_fall_speed / 1400.0, 0.12, 0.34)
 		landed.emit()
 	_was_on_floor = is_on_floor()
 	_fall_speed = velocity.y

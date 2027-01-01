@@ -618,6 +618,34 @@ func _unhandled_input(event: InputEvent) -> void:
 
 # ------------------------------------------------------------------ drawing
 
+func _draw_exit(p: Dictionary) -> void:
+	var kind: String = p["exit"]
+	if kind == "none":
+		return
+	var y := FLOOR_Y - 26.0
+	if kind == "left":
+		_arrow(Vector2(16, y), -1.0)
+	elif kind == "right":
+		_arrow(Vector2(PANEL_W - 16, y), 1.0)
+	elif kind == "down":
+		var drop: Rect2 = p["drop"]
+		var cx := drop.position.x + drop.size.x * 0.5
+		for i in 3:
+			var yy := FLOOR_Y - 14.0 + float(i) * 9.0
+			var a := 0.55 - float(i) * 0.16
+			draw_colored_polygon(PackedVector2Array([
+				Vector2(cx - 9, yy), Vector2(cx + 9, yy), Vector2(cx, yy + 9)]),
+				Color(0.78, 0.16, 0.12, a))
+
+
+func _arrow(at: Vector2, dir: float) -> void:
+	var pulse := 2.0 + sin(_t * 4.0) * 2.0
+	var x := at.x + dir * pulse
+	var col := Color(0.78, 0.16, 0.12, 0.85)
+	draw_colored_polygon(PackedVector2Array([
+		Vector2(x + dir * 10.0, at.y), Vector2(x - dir * 6.0, at.y - 11.0), Vector2(x - dir * 6.0, at.y + 11.0)]), col)
+
+
 func _draw() -> void:
 	var p: Dictionary = PANELS[cur_panel]
 	# the sheet
@@ -684,6 +712,9 @@ func _draw() -> void:
 		for i in 5:
 			var sx := 60.0 + float(i) * 120.0
 			draw_line(Vector2(sx, FLOOR_Y - 2.0), Vector2(sx + 46.0, FLOOR_Y - 2.0), Color(0.55, 0.72, 0.92, 0.55), 2.0)
+
+	# the way out of this panel, drawn so it is never a guess
+	_draw_exit(p)
 
 	# the panel frame, right at the screen edge
 	draw_rect(Rect2(0, 0, PANEL_W, PANEL_H), INK, false, 6.0)
