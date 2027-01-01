@@ -1,0 +1,80 @@
+extends Node2D
+## Short-lived ink effects: dash streaks, landing dust, arrows, hit bursts.
+## Drawn on top of the page and redrawn every frame, so the page itself can
+## stay static and cheap.
+
+const INK := Color(0.05, 0.05, 0.06, 1)
+const RED := Color(0.78, 0.16, 0.12, 1)
+
+var parts: Array = []     # {p, v, life, max, col, w, kind}
+var arrows: Array = []    # {p, v, life}
+
+
+func dust(pos: Vector2, dir: int = 0) -> void:
+	for i in 4:
+		parts.append({
+			"p": pos + Vector2(randf_range(-6, 6), randf_range(-3, 1)),
+			"v": Vector2(dir * randf_range(10, 40) + randf_range(-14, 14), randf_range(-34, -10)),
+			"life": 0.0, "max": randf_range(0.25, 0.5),
+			"col": Color(0.05, 0.05, 0.06, 0.55), "w": randf_range(1.0, 2.2), "kind": 0,
+		})
+
+
+func streak(pos: Vector2, dir: int) -> void:
+	parts.append({
+		"p": pos + Vector2(randf_range(-8, 8), randf_range(-34, -4)),
+		"v": Vector2(-dir * randf_range(40, 90), randf_range(-6, 6)),
+		"life": 0.0, "max": 0.22,
+		"col": Color(0.05, 0.05, 0.06, 0.45), "w": randf_range(1.0, 2.0), "kind": 1,
+	})
+
+
+func burst(pos: Vector2, col: Color = INK) -> void:
+	for i in 10:
+		var a := randf() * TAU
+		parts.append({
+			"p": pos,
+			"v": Vector2(cos(a), sin(a)) * randf_range(40, 130),
+			"life": 0.0, "max": randf_range(0.2, 0.42),
+			"col": col, "w": randf_range(1.5, 3.0), "kind": 0,
+		})
+
+
+func arrow(pos: Vector2, dir: int) -> void:
+	arrows.append({"p": pos, "v": Vector2(dir * 620.0, 0.0), "life": 0.0})
+
+
+func _process(delta: float) -> void:
+	for i in range(parts.size() - 1, -1, -1):
+		var q: Dictionary = parts[i]
+		q["life"] += delta
+		q["p"] += q["v"] * delta
+		q["v"].y += 240.0 * delta
+		if q["life"] >= q["max"]:
+			parts.remove_at(i)
+	for i in range(arrows.size() - 1, -1, -1):
+		var a: Dictionary = arrows[i]
+		a["life"] += delta
+		a["p"] += a["v"] * delta
+		if a["life"] > 0.55:
+			arrows.remove_at(i)
+	queue_redraw()
+
+
+func _draw() -> void:
+	for a in arrows:
+		var p: Vector2 = a["p"]
+		var d := signf(a["v"].x)
+		draw_line(p, p - Vector2(d * 26.0, 0), INK, 2.2, true)
+		draw_line(p, p - Vector2(d * 8.0, -3.0), INK, 2.0, true)
+		draw_line(p, p - Vector2(d * 8.0, 3.0), INK, 2.0, true)
+		# a faint speed line behind the arrow
+		draw_line(p - Vector2(d * 30.0, 0), p - Vector2(d * 60.0, 0), Color(0.05, 0.05, 0.06, 0.18), 1.2, true)
+	for q in parts:
+		var k: float = 1.0 - float(q["life"]) / float(q["max"])
+		var c: Color = q["col"]
+		c.a *= k
+		if int(q["kind"]) == 1:
+			draw_line(q["p"], q["p"] + q["v"] * 0.05, c, q["w"], true)
+		else:
+			draw_circle(q["p"], q["w"] * k, c)

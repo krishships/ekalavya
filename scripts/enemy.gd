@@ -1,14 +1,18 @@
 extends Area2D
-## A slime that patrols a stretch of floor. Touch it and you get knocked back;
-## shoot it and it pops.
+## A forest spirit: an ink blot that patrols a stretch of ledge.
+## Touch it and you are knocked back; an arrow pops it.
+
+const INK := Color(0.05, 0.05, 0.06, 1)
+const RED := Color(0.78, 0.16, 0.12, 1)
 
 var left_x := 0.0
 var right_x := 100.0
 var dir := 1.0
 var speed := 26.0
 var alive := true
-var sprite: Sprite2D
 var _t := 0.0
+var _hurt_t := 0.0
+var _dead_t := 0.0
 
 
 func setup(x: float, y: float, l: float, r: float) -> void:
@@ -20,22 +24,25 @@ func setup(x: float, y: float, l: float, r: float) -> void:
 func _ready() -> void:
 	collision_layer = 0
 	collision_mask = 1
-	sprite = Sprite2D.new()
-	sprite.texture = load("res://assets/sprites/slime_green.png")
-	sprite.region_enabled = true
-	sprite.region_rect = Rect2(0, 0, 24, 24)
-	sprite.position = Vector2(0, -15)
-	sprite.scale = Vector2(2.5, 2.5)
-	add_child(sprite)
-
 	var cs := CollisionShape2D.new()
 	var rect := RectangleShape2D.new()
-	rect.size = Vector2(40, 36)
+	rect.size = Vector2(34, 30)
 	cs.shape = rect
-	cs.position = Vector2(0, -18)
+	cs.position = Vector2(0, -15)
 	add_child(cs)
-
 	body_entered.connect(_on_body_entered)
+
+
+func _process(delta: float) -> void:
+	_t += delta
+	_hurt_t = maxf(0.0, _hurt_t - delta)
+	if not alive:
+		_dead_t += delta
+		modulate.a = maxf(0.0, 1.0 - _dead_t * 4.0)
+		scale = Vector2.ONE * (1.0 + _dead_t * 1.6)
+		if _dead_t > 0.3:
+			queue_free()
+	queue_redraw()
 
 
 func _physics_process(delta: float) -> void:
@@ -46,27 +53,47 @@ func _physics_process(delta: float) -> void:
 		dir = 1.0
 	elif position.x >= right_x:
 		dir = -1.0
-	sprite.flip_h = dir < 0.0
-	_t += delta
-	# row 0 idle squash, row 1 hop, row 2 hurt
-	var row := 0 if absf(dir) < 0.01 else 1
-	sprite.region_rect = Rect2(int(_t * 6.0) % 4 * 24, row * 24, 24, 24)
+
+
+func _draw() -> void:
+	var squash := 1.0 + sin(_t * 5.0) * 0.10
+	var hop := absf(sin(_t * 5.0)) * 4.0
+	var w := 17.0 * squash
+	var h := 15.0 / squash
+	var c := Vector2(0, -h - hop * 0.4)
+	var col := INK
+	if _hurt_t > 0.0:
+		col = RED
+
+	# body: a blot with a wobbling rim
+	var pts := PackedVector2Array()
+	for i in 18:
+		var a := TAU * float(i) / 18.0
+		var r := 1.0 + 0.10 * sin(a * 3.0 + _t * 3.0)
+		pts.append(c + Vector2(cos(a) * w * r, sin(a) * h * r))
+	draw_colored_polygon(pts, col)
+
+	# two white eyes, looking where it walks
+	var eye := Vector2(4.0 * dir, -h - 1.0 - hop * 0.4)
+	draw_circle(eye + Vector2(-4, 0), 2.6, Color(0.98, 0.976, 0.96, 1))
+	draw_circle(eye + Vector2(4, 0), 2.6, Color(0.98, 0.976, 0.96, 1))
+	draw_circle(eye + Vector2(-4 + dir, 0), 1.2, INK)
+	draw_circle(eye + Vector2(4 + dir, 0), 1.2, INK)
+
+	# drips under it, like wet ink
+	draw_line(Vector2(-8, -2), Vector2(-8, 2), col, 1.6, true)
+	draw_line(Vector2(3, -2), Vector2(3, 3), col, 1.6, true)
 
 
 func die() -> void:
 	if not alive:
 		return
 	alive = false
-	# play the hurt row of the sheet, then fade
-	var i := 0
-	for f in [0, 1, 2, 3]:
-		sprite.region_rect = Rect2(f * 24, 48, 24, 24)
-		await get_tree().create_timer(0.07).timeout
-	var tw := create_tween()
-	tw.tween_property(sprite, "modulate:a", 0.0, 0.2)
-	tw.tween_callback(queue_free)
+	_hurt_t = 0.2
+	_dead_t = 0.0
 
 
 func _on_body_entered(body: Node) -> void:
 	if alive and body.has_method("hit"):
 		body.hit()
+		_hurt_t = 0.2

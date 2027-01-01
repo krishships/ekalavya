@@ -1,7 +1,7 @@
 extends SceneTree
 ## Reachability audit for Act I.
 ##   godot --headless --path . --script tests_level.gd
-## Simulates the jump envelope (JUMP_V 430, GRAVITY 1000, SPEED 120) and walks
+## Simulates the jump envelope (JUMP_V 430, GRAVITY 1000, SPEED 132) and walks
 ## the ledge graph from the floor, so an unreachable ledge shows up here before
 ## it shows up in someone's hands.
 
@@ -31,11 +31,10 @@ func _audit() -> void:
 	for n in get_nodes_in_group("platform"):
 		plats.append({
 			"pos": n.global_position,
-			"w": 64.0,
+			"w": float(n.get_meta("w", 64.0)),
 		})
 	print("platforms: ", plats.size())
 
-	# reachable set, seeded by anything low enough to hop onto from the floor
 	var reach: Array = []
 	for p in plats:
 		if GROUND_Y - p["pos"].y <= MAX_RISE:
@@ -64,7 +63,6 @@ func _audit() -> void:
 	for u in unreachable:
 		print("  UNREACHABLE ledge at ", u["pos"])
 
-	# per panel summary
 	var panels: Array = page.get("PANELS")
 	for i in panels.size():
 		var pnl: Dictionary = panels[i]
@@ -77,10 +75,9 @@ func _audit() -> void:
 				total += 1
 				if p in reach:
 					ok += 1
-		print("panel %d  x %.0f-%.0f  ledges %d  reachable %d  jumps %d"
-			% [i + 1, x0, x1, total, ok, total + 1])
+		print("panel %d  %s  x %.0f-%.0f  ledges %d  reachable %d"
+			% [i + 1, pnl["name"], x0, x1, total, ok])
 
-	# pickups
 	for kind in ["chest", "bow"]:
 		var found := false
 		for n in page.get_children():
@@ -96,3 +93,9 @@ func _audit() -> void:
 						found = true
 		if not found:
 			print(kind, ": NOT FOUND")
+
+	# the player and the map overlay must exist
+	var has_player: bool = page.get("player") != null
+	var has_map: bool = page.get("_map") != null
+	print("player: ", has_player, "   map overlay: ", has_map)
+	print("enemies: ", page.get("enemies").size())

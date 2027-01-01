@@ -1,26 +1,31 @@
 extends Node2D
-## Opening cutscene: the camera travels across a manga page, panel by panel,
-## while the captions type themselves out. Nine Sols style - the story is
-## shown in framed images, not dumped in a text box.
+## The opening cutscene: the camera travels across a manga page, panel by panel,
+## while the captions type themselves out. Six beats from Adi Parva 1.123 -
+## the gate, the refusal, the clay teacher, the dog, the thumb, the bow.
 
 const PAGE := "res://scenes/Page.tscn"
 const PW := 600.0
 const PH := 300.0
-const GAP := 40.0
+const INK := Color(0.05, 0.05, 0.06, 1)
+const RED := Color(0.78, 0.16, 0.12, 1)
+const PAPER := Color(0.98, 0.976, 0.96, 1)
 
 const PANELS := [
 	{"x": 0.0, "art": "gate",
-	 "cap": "Eleven days on the road. The gate of Hastinapura is taller than the sky."},
+	 "cap": "Eleven days from the Nishada hills to Hastinapura. He is a boy with a bamboo bow, and the gate is taller than the sky."},
 	{"x": 640.0, "art": "refusal",
-	 "cap": "\"We do not teach Nishadas.\" He said it without looking up."},
+	 "cap": "\"We do not teach Nishadas.\" Drona says it without looking up. The way you would shoo a dog off a step."},
 	{"x": 1280.0, "art": "clay",
-	 "cap": "So he made a teacher out of clay, and taught himself in the dark."},
-	{"x": 1920.0, "art": "night",
-	 "cap": "They took his father's bow. He can hear which of them is breathing."},
+	 "cap": "So he makes his own teacher out of clay, in the forest, and bows to it every morning before dawn."},
+	{"x": 1920.0, "art": "dog",
+	 "cap": "The Pandavas' hound finds him and barks. Seven arrows leave his bow: one holds each tooth open. The dog is not hurt. The dog is not even scratched."},
+	{"x": 2560.0, "art": "thumb",
+	 "cap": "Arjuna complains. Drona comes for his fee. \"Give me your right thumb.\" He does not argue. He gives it."},
+	{"x": 3200.0, "art": "bow",
+	 "cap": "He is still the best archer in the forest. He simply learns to shoot with the fingers that are left."},
 ]
 
 var font: Font
-var tex: Texture2D
 var camera: Camera2D
 var cap: Label
 var hint: Label
@@ -28,11 +33,14 @@ var idx := 0
 var typed := 0.0
 var hold := 0.0
 var _done := false
+var _t := 0.0
+var _reveal: Array = []
 
 
 func _ready() -> void:
 	font = load("res://assets/fonts/PixelOperator8-Bold.ttf")
-	tex = load("res://assets/sprites/knight.png")
+	_reveal.resize(PANELS.size())
+	_reveal.fill(0.0)
 
 	camera = Camera2D.new()
 	camera.position = Vector2(PW * 0.5, PH * 0.5)
@@ -46,25 +54,25 @@ func _ready() -> void:
 	var box := Panel.new()
 	var sb := StyleBoxFlat.new()
 	sb.bg_color = Color(0.97, 0.96, 0.94, 1)
-	sb.border_color = Color(0.04, 0.04, 0.05, 1)
+	sb.border_color = INK
 	sb.set_border_width_all(3)
 	box.add_theme_stylebox_override("panel", sb)
 	box.position = Vector2(30, 300)
-	box.size = Vector2(580, 40)
+	box.size = Vector2(580, 42)
 	layer.add_child(box)
 
 	cap = Label.new()
 	cap.position = Vector2(12, 8)
-	cap.size = Vector2(556, 28)
+	cap.size = Vector2(556, 30)
 	cap.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
 	cap.add_theme_font_override("font", font)
-	cap.add_theme_font_size_override("font_size", 11)
+	cap.add_theme_font_size_override("font_size", 10)
 	cap.add_theme_color_override("font_color", Color(0.06, 0.06, 0.07, 1))
 	cap.text = ""
 	box.add_child(cap)
 
 	hint = Label.new()
-	hint.text = "TAP / ANY KEY - NEXT      ESC - SKIP"
+	hint.text = "TAP / SPACE - NEXT      ESC - SKIP"
 	hint.position = Vector2(30, 348)
 	hint.add_theme_font_override("font", font)
 	hint.add_theme_font_size_override("font_size", 8)
@@ -82,14 +90,14 @@ func _show_panel(i: int) -> void:
 	cap.visible_characters = 0
 	var target := Vector2(float(PANELS[i]["x"]) + PW * 0.5, PH * 0.5)
 	var tw := create_tween()
-	tw.tween_property(camera, "position", target, 0.8).set_trans(Tween.TRANS_SINE)
+	tw.tween_property(camera, "position", target, 0.7).set_trans(Tween.TRANS_CUBIC).set_ease(Tween.EASE_OUT)
 
 
 func _advance() -> void:
 	if _done:
 		return
 	if typed < float(cap.text.length()):
-		typed = float(cap.text.length())   # finish the line first
+		typed = float(cap.text.length())
 		return
 	if idx + 1 >= PANELS.size():
 		_done = true
@@ -99,19 +107,23 @@ func _advance() -> void:
 
 
 func _process(delta: float) -> void:
+	_t += delta
+	for i in PANELS.size():
+		if i <= idx:
+			_reveal[i] = minf(1.0, _reveal[i] + delta * 3.0)
 	if cap.text.length() > 0 and typed < float(cap.text.length()):
-		typed += delta * 42.0
+		typed += delta * 46.0
 		cap.visible_characters = int(typed)
 		hold = 0.0
 	else:
 		hold += delta
-		if hold > 4.5:
+		if hold > 6.0:
 			_advance()
 	queue_redraw()
 
 
 func _unhandled_input(event: InputEvent) -> void:
-	if (event is InputEventKey and event.pressed and not event.echo):
+	if event is InputEventKey and event.pressed and not event.echo:
 		if event.keycode == KEY_ESCAPE:
 			_done = true
 			get_tree().change_scene_to_file(PAGE)
@@ -123,109 +135,186 @@ func _unhandled_input(event: InputEvent) -> void:
 		get_viewport().set_input_as_handled()
 
 
-func _frame(i: int) -> Rect2:
-	return Rect2(float(PANELS[i]["x"]), 0, PW, PH)
-
-
 func _draw() -> void:
-	# paper behind everything
-	draw_rect(Rect2(-200, -200, 3200, 900), Color(0.949, 0.937, 0.91, 1), true)
+	draw_rect(Rect2(-200, -200, 4200, 900), Color(0.949, 0.937, 0.91, 1), true)
 
 	for i in PANELS.size():
-		var r := _frame(i)
-		draw_rect(r, Color(0.98, 0.976, 0.96, 1), true)
-		# halftone
+		var x := float(PANELS[i]["x"])
+		var r := Rect2(x, 0, PW, PH)
+		# a panel slides in from the right as the camera reaches it
+		var k: float = _reveal[i]
+		draw_set_transform(Vector2(0, 0), 0.0, Vector2.ONE)
+		draw_rect(r, PAPER, true)
+
 		for gy in range(14, int(PH) - 60, 18):
-			for gx in range(int(r.position.x) + 14, int(r.position.x + PW) - 14, 18):
+			for gx in range(int(x) + 14, int(x + PW) - 14, 18):
 				var d := clampf(float(gy) / 220.0, 0.0, 1.0)
 				draw_circle(Vector2(gx, gy), 0.6 + d * 1.4, Color(0.1, 0.1, 0.12, 0.12))
-		draw_rect(r, Color(0.04, 0.04, 0.05, 1), false, 5.0)
-		# tab
-		draw_rect(Rect2(r.position.x + 12, 12, 74, 15), Color(0.04, 0.04, 0.05, 1), true)
+
+		match String(PANELS[i]["art"]):
+			"gate": _gate(r)
+			"refusal": _refusal(r)
+			"clay": _clay(r)
+			"dog": _dog(r)
+			"thumb": _thumb(r)
+			"bow": _bow(r)
+
+		# the ink border lands with the panel
+		draw_rect(r, INK, false, 5.0 * k)
+		draw_rect(Rect2(r.position.x + 12, 12, 74, 15), INK, true)
 		if font:
 			draw_string(font, Vector2(r.position.x + 20, 23), "PANEL %d" % (i + 1),
 				HORIZONTAL_ALIGNMENT_LEFT, -1, 9, Color(0.95, 0.94, 0.91, 1))
 
-		match String(PANELS[i]["art"]):
-			"gate":
-				_gate(r)
-			"refusal":
-				_refusal(r)
-			"clay":
-				_clay(r)
-			"night":
-				_night(r)
 
+# ------------------------------------------------------------------ the art
 
-func _knight(px: float, py: float, scale: float, frame: int, row: int, flip: bool) -> void:
-	if tex == null:
-		return
-	var src := Rect2(frame * 32, row * 32, 32, 32)
-	var size := Vector2(32, 32) * scale
-	var pos := Vector2(px - size.x * 0.5, py - size.y)
-	if flip:
-		draw_texture_rect_region(tex, Rect2(pos + Vector2(size.x, 0), Vector2(-size.x, size.y)), src)
+func _figure(cx: float, base: float, h: float, col: Color, arm_up: bool = false) -> void:
+	# a standing ink figure: head, torso, two legs, two arms
+	var head := Vector2(cx, base - h * 0.86)
+	draw_circle(head, h * 0.10, col)
+	draw_line(Vector2(cx, base - h * 0.76), Vector2(cx, base - h * 0.42), col, h * 0.11, true)
+	draw_line(Vector2(cx, base - h * 0.42), Vector2(cx - h * 0.11, base), col, h * 0.07, true)
+	draw_line(Vector2(cx, base - h * 0.42), Vector2(cx + h * 0.11, base), col, h * 0.07, true)
+	draw_line(Vector2(cx, base - h * 0.70), Vector2(cx - h * 0.16, base - h * 0.50), col, h * 0.055, true)
+	if arm_up:
+		draw_line(Vector2(cx, base - h * 0.70), Vector2(cx + h * 0.20, base - h * 0.92), col, h * 0.055, true)
 	else:
-		draw_texture_rect_region(tex, Rect2(pos, size), src)
+		draw_line(Vector2(cx, base - h * 0.70), Vector2(cx + h * 0.16, base - h * 0.50), col, h * 0.055, true)
 
 
 func _gate(r: Rect2) -> void:
 	var cx := r.position.x + PW * 0.5
-	var base := r.position.y + PH - 30
-	draw_rect(Rect2(cx - 120, base - 150, 34, 150), Color(0.04, 0.04, 0.05, 1), true)
-	draw_rect(Rect2(cx + 86, base - 150, 34, 150), Color(0.04, 0.04, 0.05, 1), true)
-	draw_rect(Rect2(cx - 150, base - 186, 300, 40), Color(0.04, 0.04, 0.05, 1), true)
-	draw_line(Vector2(r.position.x, base), Vector2(r.position.x + PW, base), Color(0.04, 0.04, 0.05, 1), 2.0)
-	_knight(cx - 6, base, 2.4, 0, 0, false)
+	var base := r.position.y + PH - 30.0
+	# the city wall and its gate
+	draw_rect(Rect2(r.position.x, base - 120, PW, 120), Color(0.05, 0.05, 0.06, 0.08), true)
+	draw_rect(Rect2(cx - 150, base - 170, 40, 170), INK, true)
+	draw_rect(Rect2(cx + 110, base - 170, 40, 170), INK, true)
+	draw_rect(Rect2(cx - 180, base - 205, 360, 42), INK, true)
+	# banners on the gate
+	draw_colored_polygon(PackedVector2Array([
+		Vector2(cx - 120, base - 160), Vector2(cx - 90, base - 160), Vector2(cx - 90, base - 100)]), RED)
+	draw_line(Vector2(r.position.x, base), Vector2(r.position.x + PW, base), INK, 2.0)
+	# the boy, small against it
+	_figure(cx - 10, base, 78.0, INK)
+	# his bamboo bow
+	draw_arc(Vector2(cx + 14, base - 46), 16.0, -1.3, 1.3, 12, INK, 2.2, true)
+	if font:
+		draw_string(font, Vector2(r.position.x + 26, base - 150), "HASTINAPURA",
+			HORIZONTAL_ALIGNMENT_LEFT, -1, 12, Color(0.05, 0.05, 0.06, 0.5))
 
 
 func _refusal(r: Rect2) -> void:
-	var base := r.position.y + PH - 30
+	var base := r.position.y + PH - 30.0
 	var cx := r.position.x + PW * 0.5
-	for i in 3:
-		var x := cx + 40.0 + i * 54.0
-		draw_rect(Rect2(x - 14, base - 96, 28, 96), Color(0.12, 0.12, 0.14, 1), true)
-		draw_circle(Vector2(x, base - 108), 14, Color(0.12, 0.12, 0.14, 1))
-	draw_line(Vector2(r.position.x, base), Vector2(r.position.x + PW, base), Color(0.04, 0.04, 0.05, 1), 2.0)
-	_knight(cx - 130, base, 2.0, 0, 0, false)
-	# shout bubble
-	var bx := r.position.x + 34
-	var by := r.position.y + 34
-	draw_rect(Rect2(bx, by, 320, 40), Color(1, 1, 1, 1), true)
-	draw_rect(Rect2(bx, by, 320, 40), Color(0.04, 0.04, 0.05, 1), false, 2.5)
+	# the teacher, tall on a step, turning away
+	draw_rect(Rect2(cx + 40, base - 26, 150, 26), Color(0.05, 0.05, 0.06, 0.15), true)
+	_figure(cx + 112, base - 26, 150.0, INK)
+	# the boy below, bow lowered
+	_figure(cx - 140, base, 78.0, INK)
+	draw_arc(Vector2(cx - 118, base - 40), 16.0, 0.6, 2.6, 12, INK, 2.2, true)
+	draw_line(Vector2(r.position.x, base), Vector2(r.position.x + PW, base), INK, 2.0)
+
+	# the speech balloon
+	var bx := r.position.x + 40.0
+	var by := r.position.y + 42.0
+	draw_rect(Rect2(bx, by, 336, 42), Color(1, 1, 1, 1), true)
+	draw_rect(Rect2(bx, by, 336, 42), INK, false, 2.5)
 	draw_colored_polygon(PackedVector2Array([
-		Vector2(bx + 210, by + 40), Vector2(bx + 236, by + 40), Vector2(bx + 256, by + 58)]),
+		Vector2(bx + 232, by + 42), Vector2(bx + 262, by + 42), Vector2(bx + 290, by + 66)]),
 		Color(1, 1, 1, 1))
-	draw_line(Vector2(bx + 210, by + 40), Vector2(bx + 256, by + 58), Color(0.04, 0.04, 0.05, 1), 2.5)
-	draw_line(Vector2(bx + 236, by + 40), Vector2(bx + 256, by + 58), Color(0.04, 0.04, 0.05, 1), 2.5)
+	draw_line(Vector2(bx + 232, by + 42), Vector2(bx + 290, by + 66), INK, 2.5)
+	draw_line(Vector2(bx + 262, by + 42), Vector2(bx + 290, by + 66), INK, 2.5)
 	if font:
-		draw_string(font, Vector2(bx + 14, by + 25), "\"WE DO NOT TEACH NISHADAS.\"",
-			HORIZONTAL_ALIGNMENT_LEFT, -1, 10, Color(0.06, 0.06, 0.07, 1))
+		draw_string(font, Vector2(bx + 14, by + 27), "\"WE DO NOT TEACH NISHADAS.\"",
+			HORIZONTAL_ALIGNMENT_LEFT, -1, 12, Color(0.06, 0.06, 0.07, 1))
 
 
 func _clay(r: Rect2) -> void:
-	var base := r.position.y + PH - 30
+	var base := r.position.y + PH - 30.0
 	var cx := r.position.x + PW * 0.5
-	# clay teacher: a lump with shoulders, no face
-	draw_rect(Rect2(cx + 30, base - 120, 60, 120), Color(0.72, 0.7, 0.66, 1), true)
-	draw_circle(Vector2(cx + 60, base - 134), 22, Color(0.72, 0.7, 0.66, 1))
-	draw_line(Vector2(r.position.x, base), Vector2(r.position.x + PW, base), Color(0.04, 0.04, 0.05, 1), 2.0)
-	_knight(cx - 110, base, 2.0, 3, 2, false)
-	# speed lines behind him
-	for i in 10:
-		var y := r.position.y + 40 + i * 22
-		draw_line(Vector2(cx - 210, y), Vector2(cx - 120, y + 8), Color(0.1, 0.1, 0.12, 0.25), 1.0)
+	# forest behind
+	draw_circle(Vector2(r.position.x + 120, base - 150), 60, Color(0.05, 0.05, 0.06, 0.07))
+	draw_circle(Vector2(r.position.x + 500, base - 130), 70, Color(0.05, 0.05, 0.06, 0.06))
+	# the clay teacher: a lump with shoulders, no face
+	draw_rect(Rect2(cx + 40, base - 130, 66, 130), Color(0.70, 0.68, 0.63, 1), true)
+	draw_rect(Rect2(cx + 40, base - 130, 66, 130), INK, false, 2.0)
+	draw_circle(Vector2(cx + 73, base - 148), 24, Color(0.70, 0.68, 0.63, 1))
+	draw_arc(Vector2(cx + 73, base - 148), 24, 0, TAU, 24, INK, 2.0, true)
+	# the boy, drawing his bow at it
+	_figure(cx - 130, base, 96.0, INK, true)
+	draw_arc(Vector2(cx - 104, base - 78), 18.0, -1.2, 1.2, 12, INK, 2.4, true)
+	draw_line(Vector2(cx - 100, base - 94), Vector2(cx - 100, base - 62), Color(0.1, 0.1, 0.12, 0.8), 1.2)
+	# speed lines behind the shot
+	for i in 8:
+		var y := r.position.y + 70.0 + float(i) * 22.0
+		draw_line(Vector2(cx - 240, y), Vector2(cx - 160, y + 8), Color(0.1, 0.1, 0.12, 0.25), 1.0)
+	draw_line(Vector2(r.position.x, base), Vector2(r.position.x + PW, base), INK, 2.0)
 
 
-func _night(r: Rect2) -> void:
-	draw_rect(r.grow(-5), Color(0.06, 0.06, 0.08, 1), true)
+func _dog(r: Rect2) -> void:
+	var base := r.position.y + PH - 30.0
 	var cx := r.position.x + PW * 0.5
-	var base := r.position.y + PH - 30
-	# a white hand shape: the thumb gone
-	draw_rect(Rect2(cx - 30, base - 90, 60, 70), Color(0.9, 0.89, 0.86, 1), true)
-	for i in 4:
-		draw_rect(Rect2(cx - 26 + i * 14, base - 130, 9, 44), Color(0.9, 0.89, 0.86, 1), true)
-	draw_line(Vector2(cx + 26, base - 66), Vector2(cx + 44, base - 70), Color(0.06, 0.06, 0.08, 1), 4.0)
+	# the hound, sitting, mouth held open by seven arrows
+	draw_circle(Vector2(cx + 10, base - 62), 34, INK)          # body
+	draw_circle(Vector2(cx + 54, base - 96), 22, INK)          # head
+	draw_line(Vector2(cx - 18, base - 40), Vector2(cx - 34, base - 62), INK, 7.0, true)  # tail
+	draw_line(Vector2(cx + 36, base - 22), Vector2(cx + 36, base), INK, 8.0, true)       # legs
+	draw_line(Vector2(cx + 6, base - 22), Vector2(cx + 6, base), INK, 8.0, true)
+	# seven arrows fanned around the muzzle
+	for i in 7:
+		var a := -0.75 + float(i) * 0.25
+		var p0 := Vector2(cx + 84, base - 96)
+		var p1 := p0 + Vector2(cos(a) * 62.0, sin(a) * 62.0)
+		draw_line(p0, p1, INK, 2.2, true)
+		draw_colored_polygon(PackedVector2Array([
+			p0 + Vector2(-3, -4), p0 + Vector2(-3, 4), p0 + Vector2(-12, 0)]), INK)
+	# the boy on the left, bow still raised
+	_figure(cx - 170, base, 96.0, INK, true)
+	draw_line(Vector2(r.position.x, base), Vector2(r.position.x + PW, base), INK, 2.0)
 	if font:
-		draw_string(font, Vector2(r.position.x + 40, r.position.y + 90), "THAK",
+		draw_string(font, Vector2(r.position.x + 40, r.position.y + 70), "THAK THAK THAK",
+			HORIZONTAL_ALIGNMENT_LEFT, -1, 26, Color(0.05, 0.05, 0.06, 0.75))
+
+
+func _thumb(r: Rect2) -> void:
+	draw_rect(r.grow(-5), Color(0.06, 0.06, 0.08, 1), true)
+	var base := r.position.y + PH - 30.0
+	var cx := r.position.x + PW * 0.5
+	# a white hand, the thumb gone
+	draw_rect(Rect2(cx - 34, base - 96, 68, 76), Color(0.9, 0.89, 0.86, 1), true)
+	for i in 4:
+		draw_rect(Rect2(cx - 30 + i * 16, base - 140, 11, 48), Color(0.9, 0.89, 0.86, 1), true)
+	draw_line(Vector2(cx - 46, base - 70), Vector2(cx - 62, base - 60), Color(0.9, 0.89, 0.86, 1), 12.0, true)
+	# the cut
+	draw_line(Vector2(cx - 44, base - 76), Vector2(cx - 58, base - 66), RED, 4.0, true)
+	draw_circle(Vector2(cx - 66, base - 54), 3.0, RED)
+	draw_circle(Vector2(cx - 74, base - 44), 2.0, RED)
+	# the teacher above, a shape in the dark
+	draw_line(Vector2(cx + 150, base), Vector2(cx + 150, base - 170), Color(0.3, 0.3, 0.33, 1), 14.0, true)
+	draw_circle(Vector2(cx + 150, base - 186), 22, Color(0.3, 0.3, 0.33, 1))
+	if font:
+		draw_string(font, Vector2(r.position.x + 40, r.position.y + 92), "THAK",
 			HORIZONTAL_ALIGNMENT_LEFT, -1, 40, Color(0.92, 0.91, 0.88, 1))
+		draw_string(font, Vector2(r.position.x + 44, r.position.y + 150), "\"YOUR RIGHT THUMB.\"",
+			HORIZONTAL_ALIGNMENT_LEFT, -1, 14, Color(0.92, 0.91, 0.88, 0.85))
+
+
+func _bow(r: Rect2) -> void:
+	var base := r.position.y + PH - 30.0
+	var cx := r.position.x + PW * 0.5
+	# night forest
+	draw_rect(Rect2(r.position.x, r.position.y, PW, PH), Color(0.06, 0.06, 0.08, 0.92), true)
+	for i in 6:
+		var tx := r.position.x + 60.0 + float(i) * 96.0
+		draw_line(Vector2(tx, base), Vector2(tx, base - 130), Color(0.12, 0.12, 0.14, 1), 8.0, true)
+		draw_circle(Vector2(tx, base - 150), 34, Color(0.12, 0.12, 0.14, 1))
+	# the boy, silhouette, bow in the left hand now
+	_figure(cx, base, 110.0, Color(0.92, 0.91, 0.88, 1))
+	draw_arc(Vector2(cx + 26, base - 80), 22.0, -1.3, 1.3, 14, Color(0.92, 0.91, 0.88, 1), 3.0, true)
+	draw_line(Vector2(cx + 32, base - 100), Vector2(cx + 32, base - 60), Color(0.92, 0.91, 0.88, 0.7), 1.4)
+	# the seal
+	draw_rect(Rect2(r.position.x + PW - 60, r.position.y + 26, 34, 34), RED, true)
+	if font:
+		draw_string(font, Vector2(r.position.x + PW - 55, r.position.y + 48), "EKA",
+			HORIZONTAL_ALIGNMENT_LEFT, -1, 10, Color(0.98, 0.976, 0.96, 1))

@@ -1,97 +1,105 @@
 extends CharacterBody2D
+## Ekalavya. Runs, jumps, slides under, dashes through, and kicks off walls.
+## The body is a 22x36 box; the art is drawn by player_art.gd in ink.
 
 signal shot_fired(from: Vector2, dir: int)
 signal hurt
-## The knight. Walks, runs, jumps. Jump is polled in physics, with a small
-## input buffer and coyote time so it never feels delayed.
+signal dashed
 
-const SPEED := 120.0
-const ACCEL := 1100.0
-const ACCEL_ICE := 260.0
+const SPEED := 132.0
+const ACCEL := 1250.0
+const AIR_ACCEL := 760.0
+const ACCEL_ICE := 240.0
 const JUMP_V := -430.0
 const GRAVITY := 1000.0
-const CELL := 32
+const MAX_FALL := 520.0
 
-const ANIMS := {
-	"idle": [0, 4, 8.0],
-	"run": [2, 8, 15.0],
-	"roll": [5, 8, 14.0],
-	"hit": [6, 4, 10.0],
-}
+const WALL_SLIDE_V := 95.0
+const WALL_JUMP_VX := 205.0
+const WALL_JUMP_VY := -405.0
+const WALL_STICK := 0.14          # input lock after a wall jump, so he leaves the wall
 
-var sprite: Sprite2D
-var anim := "idle"
-var frame := 0
-var frame_t := 0.0
+const DASH_SPEED := 430.0
+const DASH_TIME := 0.16
+const DASH_COOLDOWN := 0.55
+const DASH_END_SPEED := 180.0
+
+const SLIDE_SPEED := 215.0
+const SLIDE_TIME := 0.42
+const SLIDE_COOLDOWN := 0.30
+
+const BODY_H := 36.0
+const SLIDE_H := 20.0
+
+var art_state := "idle"
+var art_phase := 0.0
 var facing := 1
 var touch_left := false
 var touch_right := false
-var _jump_queued := false
+var on_ice := false
+
+var state := "normal"          # normal | dash | slide
+var _dash_t := 0.0
+var _dash_cd := 0.0
+var _dash_dir := 1.0
+var _slide_t := 0.0
+var _slide_cd := 0.0
+
 var _jump_buffer := 0.0
 var _jump_held := false
 var _coyote := 0.0
+var _wall_stick := 0.0
+var _was_on_wall := false
 var _step_t := 0.0
+var _shoot_t := 0.0
+var _hurt_cd := 0.0
+
+var art: Node2D
+var shape: CollisionShape2D
+var rect: RectangleShape2D
 var _sfx: AudioStreamPlayer
 var _snd_jump: AudioStream
 var _snd_step: AudioStream
-var bow_over: Sprite2D
-var knight_tex: Texture2D
-var _shoot_t := 0.0
-var _hurt_cd := 0.0
-var on_ice := false
+var _snd_dash: AudioStream
+var _snd_slide: AudioStream
 
 
 func _ready() -> void:
-	sprite = Sprite2D.new()
-	knight_tex = load("res://assets/sprites/knight.png")
-	sprite.texture = knight_tex
-	sprite.region_enabled = true
-	sprite.region_rect = Rect2(0, 0, CELL, CELL)
-	sprite.position = Vector2(0, -32)
-	sprite.scale = Vector2(2, 2)
-	sprite.offset = Vector2(0, 4)
-	add_child(sprite)
-
-	var shape := CollisionShape2D.new()
-	var rect := RectangleShape2D.new()
-	rect.size = Vector2(22, 36)
+	shape = CollisionShape2D.new()
+	rect = RectangleShape2D.new()
+	rect.size = Vector2(22, BODY_H)
 	shape.shape = rect
-	shape.position = Vector2(0, -18)
+	shape.position = Vector2(0, -BODY_H * 0.5)
 	add_child(shape)
 
-	bow_over = Sprite2D.new()
-	bow_over.texture = load("res://assets/sprites/bow_overlay.png")
-	bow_over.region_enabled = true
-	bow_over.region_rect = Rect2(0, 0, CELL, CELL)
-	bow_over.position = sprite.position
-	bow_over.scale = sprite.scale
-	bow_over.offset = sprite.offset
-	bow_over.visible = false
-	add_child(bow_over)
+	art = Node2D.new()
+	art.set_script(load("res://scripts/player_art.gd"))
+	art.set("p", self)
+	add_child(art)
 
 	_sfx = AudioStreamPlayer.new()
 	add_child(_sfx)
-	_snd_jump = load("res://assets/sounds/jump.wav")
-	_snd_step = load("res://assets/sounds/tap.wav")
+	_snd_jump = _load_snd("res://assets/sounds/jump.wav")
+	_snd_step = _load_snd("res://assets/sounds/tap.wav")
+	_snd_dash = _load_snd("res://assets/sounds/power_up.wav")
+	_snd_slide = _load_snd("res://assets/sounds/coin.wav")
 
 	floor_snap_length = 8.0
-	_play("idle")
 
 
-func shoot() -> void:
-	if _shoot_t > 0.0:
+func _load_snd(path: String) -> AudioStream:
+	if ResourceLoader.exists(path):
+		return load(path)
+	return null
+
+
+func _play_sound(stream: AudioStream, volume: float, pitch: float) -> void:
+	if stream == null:
 		return
-	_shoot_t = 0.4
-	bow_over.visible = true
-	bow_over.flip_h = sprite.flip_h
-	shot_fired.emit(global_position, facing)
-
-
-func hit() -> void:
-	if _hurt_cd > 0.0:
-		return
-	_hurt_cd = 1.0
-	hurt.emit()
+	_sfx.stream = stream
+	_sfx.volume_db = volume
+	_sfx.pitch_scale = pitch
+	_sfx.play()
 
 
 func request_jump() -> void:
@@ -104,22 +112,67 @@ func set_jump_held(held: bool) -> void:
 		_jump_buffer = 0.14
 
 
-func _play_sound(stream: AudioStream, volume: float, pitch: float) -> void:
-	if stream == null:
+func shoot() -> void:
+	if _shoot_t > 0.0:
 		return
-	_sfx.stream = stream
-	_sfx.volume_db = volume
-	_sfx.pitch_scale = pitch
-	_sfx.play()
+	_shoot_t = 0.30
+	shot_fired.emit(global_position + Vector2(0, -30), facing)
+
+
+func hit() -> void:
+	if _hurt_cd > 0.0 or state == "dash":
+		return
+	_hurt_cd = 1.0
+	hurt.emit()
+
+
+func start_dash() -> void:
+	if _dash_cd > 0.0 or state == "dash":
+		return
+	_dash_dir = float(facing)
+	if touch_left:
+		_dash_dir = -1.0
+	elif touch_right:
+		_dash_dir = 1.0
+	state = "dash"
+	_dash_t = DASH_TIME
+	_dash_cd = DASH_COOLDOWN
+	velocity = Vector2(_dash_dir * DASH_SPEED, 0.0)
+	_play_sound(_snd_dash, -10.0, 1.35)
+	dashed.emit()
+
+
+func start_slide() -> void:
+	if state != "normal" or _slide_cd > 0.0 or not is_on_floor():
+		return
+	if absf(velocity.x) < 40.0:
+		return
+	state = "slide"
+	_slide_t = SLIDE_TIME
+	_slide_cd = SLIDE_COOLDOWN
+	_set_height(SLIDE_H)
+	velocity.x = float(facing) * maxf(absf(velocity.x), SLIDE_SPEED)
+	_play_sound(_snd_slide, -14.0, 0.75)
+
+
+func _set_height(h: float) -> void:
+	rect.size.y = h
+	shape.position.y = -h * 0.5
 
 
 func _physics_process(delta: float) -> void:
 	_hurt_cd = maxf(0.0, _hurt_cd - delta)
-	# polled here, not queued from _input, so the jump lands on the same tick
-	# jump fires on press, and keeps firing while the key or button is held
-	if Input.is_action_just_pressed("ui_accept") or Input.is_action_just_pressed("ui_up"):
+	_dash_cd = maxf(0.0, _dash_cd - delta)
+	_slide_cd = maxf(0.0, _slide_cd - delta)
+	_shoot_t = maxf(0.0, _shoot_t - delta)
+	_wall_stick = maxf(0.0, _wall_stick - delta)
+
+	# --- input, polled in physics so the jump lands on the same tick ---
+	var jump_pressed := Input.is_action_just_pressed("ui_accept") or Input.is_action_just_pressed("ui_up")
+	var jump_down := _jump_held or Input.is_action_pressed("ui_accept") or Input.is_action_pressed("ui_up")
+	if jump_pressed:
 		_jump_buffer = 0.14
-	if _jump_held or Input.is_action_pressed("ui_accept") or Input.is_action_pressed("ui_up"):
+	if jump_down:
 		_jump_buffer = maxf(_jump_buffer, 0.10)
 	_jump_buffer = maxf(0.0, _jump_buffer - delta)
 
@@ -130,15 +183,58 @@ func _physics_process(delta: float) -> void:
 		dir -= 1.0
 	dir = clampf(dir, -1.0, 1.0)
 
-	velocity.x = move_toward(velocity.x, dir * SPEED, (ACCEL_ICE if on_ice else ACCEL) * delta)
-	if dir != 0.0:
+	# --- dash: a straight line through the air, no gravity ---
+	if state == "dash":
+		_dash_t -= delta
+		velocity = Vector2(_dash_dir * DASH_SPEED, 0.0)
+		move_and_slide()
+		art_state = "dash"
+		if _dash_t <= 0.0:
+			state = "normal"
+			velocity.x = _dash_dir * DASH_END_SPEED
+			velocity.y = -60.0
+		return
+
+	# --- slide: low and fast, ends in a jump if you press jump ---
+	if state == "slide":
+		_slide_t -= delta
+		velocity.x = move_toward(velocity.x, float(facing) * SLIDE_SPEED * 0.55, 260.0 * delta)
+		velocity.y += GRAVITY * delta
+		if _jump_buffer > 0.0:
+			_jump_buffer = 0.0
+			_end_slide()
+			velocity.y = JUMP_V
+			_play_sound(_snd_jump, -4.0, randf_range(0.96, 1.06))
+		elif _slide_t <= 0.0 or not is_on_floor():
+			_end_slide()
+		move_and_slide()
+		art_state = "slide"
+		return
+
+	# --- normal movement ---
+	var accel := ACCEL
+	if on_ice:
+		accel = ACCEL_ICE
+	elif not is_on_floor():
+		accel = AIR_ACCEL
+	if _wall_stick > 0.0:
+		dir = 0.0
+	velocity.x = move_toward(velocity.x, dir * SPEED, accel * delta)
+	if dir != 0.0 and _wall_stick <= 0.0:
 		facing = 1 if dir > 0.0 else -1
-		sprite.flip_h = facing < 0
-		bow_over.flip_h = facing < 0
+
+	var wall_dir := 0.0
+	if is_on_wall():
+		var n := get_wall_normal()
+		wall_dir = -signf(n.x)          # +1 = wall on his right
+
+	var wall_sliding := false
+	if not is_on_floor() and is_on_wall() and velocity.y > 0.0:
+		if dir != 0.0 and signf(dir) == wall_dir:
+			wall_sliding = true
 
 	if is_on_floor():
 		_coyote = 0.10
-		velocity.y = 0.0
 		if _jump_buffer > 0.0:
 			velocity.y = JUMP_V
 			_jump_buffer = 0.0
@@ -146,49 +242,65 @@ func _physics_process(delta: float) -> void:
 			_play_sound(_snd_jump, -4.0, randf_range(0.96, 1.06))
 	else:
 		_coyote = maxf(0.0, _coyote - delta)
-		velocity.y += GRAVITY * delta
-		if _jump_buffer > 0.0 and _coyote > 0.0:
-			velocity.y = JUMP_V
-			_jump_buffer = 0.0
-			_coyote = 0.0
-			_play_sound(_snd_jump, -4.0, randf_range(0.96, 1.06))
+		velocity.y = minf(velocity.y + GRAVITY * delta, MAX_FALL)
+		if wall_sliding:
+			velocity.y = minf(velocity.y, WALL_SLIDE_V)
+			facing = int(wall_dir)
+		if _jump_buffer > 0.0:
+			if _coyote > 0.0:
+				velocity.y = JUMP_V
+				_jump_buffer = 0.0
+				_coyote = 0.0
+				_play_sound(_snd_jump, -4.0, randf_range(0.96, 1.06))
+			elif is_on_wall():
+				# wall jump: push off the wall, lock steering for a moment
+				var n := get_wall_normal()
+				velocity.x = signf(n.x) * WALL_JUMP_VX
+				velocity.y = WALL_JUMP_VY
+				facing = int(signf(n.x))
+				_wall_stick = WALL_STICK
+				_jump_buffer = 0.0
+				_play_sound(_snd_jump, -3.0, randf_range(1.05, 1.15))
 
 	move_and_slide()
+
+	# slide starts from a press of down while running on the ground
+	if Input.is_action_pressed("ui_down") or Input.is_key_pressed(KEY_S):
+		if is_on_floor() and absf(velocity.x) > 60.0 and _slide_cd <= 0.0:
+			start_slide()
+			return
 
 	# footsteps
 	if is_on_floor() and absf(velocity.x) > 30.0:
 		_step_t -= delta
 		if _step_t <= 0.0:
-			_step_t = 0.30
-			_play_sound(_snd_step, -22.0, randf_range(0.9, 1.15))
+			_step_t = 0.26
+			_play_sound(_snd_step, -24.0, randf_range(0.9, 1.15))
 
-	var want := "idle"
-	if not is_on_floor() or absf(velocity.x) > 8.0:
-		want = "run"
-	if want != anim:
-		_play(want)
-
-	# bow animation overrides the walk cycle for 0.4s
+	# --- art state ---
 	if _shoot_t > 0.0:
-		_shoot_t = maxf(0.0, _shoot_t - delta)
-		var f := clampi(int((0.4 - _shoot_t) / 0.1), 0, 3)
-		bow_over.region_rect = Rect2(f * CELL, 0, CELL, CELL)
-		if _shoot_t <= 0.0:
-			bow_over.visible = false
-			_play(anim)
-		return
+		art_state = "shoot"
+	elif wall_sliding:
+		art_state = "wall"
+	elif not is_on_floor():
+		art_state = "jump" if velocity.y < 0.0 else "fall"
+	elif absf(velocity.x) > 8.0:
+		art_state = "run"
+	else:
+		art_state = "idle"
 
-	frame_t += delta
-	var data: Array = ANIMS[anim]
-	if frame_t >= 1.0 / float(data[2]):
-		frame_t = 0.0
-		frame = (frame + 1) % int(data[1])
-		sprite.region_rect = Rect2(frame * CELL, int(data[0]) * CELL, CELL, CELL)
+	if art_state == "run":
+		art_phase += delta * (6.0 + absf(velocity.x) * 0.10)
+	_was_on_wall = is_on_wall()
 
 
-func _play(name: String) -> void:
-	anim = name
-	frame = 0
-	frame_t = 0.0
-	var data: Array = ANIMS[name]
-	sprite.region_rect = Rect2(0, int(data[0]) * CELL, CELL, CELL)
+func _end_slide() -> void:
+	state = "normal"
+	_set_height(BODY_H)
+	# if there is a ceiling right above, stay low until clear
+	var space := get_world_2d().direct_space_state
+	var q := PhysicsRayQueryParameters2D.create(global_position + Vector2(0, -SLIDE_H), global_position + Vector2(0, -BODY_H - 2))
+	q.exclude = [get_rid()]
+	var hit := space.intersect_ray(q)
+	if not hit.is_empty():
+		_set_height(SLIDE_H)

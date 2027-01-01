@@ -2,7 +2,7 @@ extends Control
 ## Manga paper menu. Big touch targets, pixel type, halftone behind.
 
 const PAGE := "res://scenes/Intro.tscn"
-const BUILD := "build 0.4 - 2026-12-13"
+const BUILD := "build 1.0 - 2027-01-01"
 
 var font: Font
 var _sfx: AudioStreamPlayer
@@ -59,7 +59,7 @@ func _ready() -> void:
 	add_child(credits)
 
 	var foot := Label.new()
-	foot.text = BUILD + "   -   WALK WITH ARROWS / A-D / ON-SCREEN BUTTONS"
+	foot.text = BUILD + "   -   ARROWS / A-D  MOVE   SPACE  JUMP   SHIFT  DASH   DOWN  SLIDE"
 	foot.position = Vector2(0, 336)
 	foot.size = Vector2(640, 16)
 	foot.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
@@ -134,6 +134,6 @@ func _on_credits() -> void:
 	_sfx.play()
 	var dlg := AcceptDialog.new()
 	dlg.title = "CREDITS"
-	dlg.dialog_text = "Sprites: analogStudios_, RottingPixels\nSounds and music: Brackeys platformer pack\nAll assets CC0.\n\nEkalavya story: Mahabharata, Adi Parva 123"
+	dlg.dialog_text = "Art: all ink drawn in code (scripts/player_art.gd, page.gd, intro.gd)\nSounds and music: Brackeys platformer pack, CC0\n\nEkalavya story: Mahabharata, Adi Parva 1.123 (Drona, the clay teacher, the dog, the thumb)\nLater life: Sabha Parva 2.49, Udyoga Parva 5.47, Harivamsha"
 	add_child(dlg)
 	dlg.popup_centered()
