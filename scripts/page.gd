@@ -282,6 +282,7 @@ func _build_player() -> void:
 	player.shot_fired.connect(_on_shot)
 	player.hurt.connect(_knock_back)
 	player.dashed.connect(_on_dash)
+	player.landed.connect(_on_landed)
 	add_child(player)
 
 
@@ -538,6 +539,11 @@ func _process(delta: float) -> void:
 		else:
 			_respawn()
 		return
+
+
+func _on_landed() -> void:
+	if fx:
+		fx.dust(player.global_position, 0)
 
 
 func _on_dash() -> void:

@@ -5,6 +5,7 @@ extends CharacterBody2D
 signal shot_fired(from: Vector2, dir: int)
 signal hurt
 signal dashed
+signal landed
 
 const SPEED := 132.0
 const ACCEL := 1250.0
@@ -50,6 +51,8 @@ var _jump_held := false
 var _coyote := 0.0
 var _wall_stick := 0.0
 var _was_on_wall := false
+var _was_on_floor := true
+var _fall_speed := 0.0
 var _step_t := 0.0
 var _shoot_t := 0.0
 var _hurt_cd := 0.0
@@ -242,7 +245,15 @@ func _physics_process(delta: float) -> void:
 			_play_sound(_snd_jump, -4.0, randf_range(0.96, 1.06))
 	else:
 		_coyote = maxf(0.0, _coyote - delta)
-		velocity.y = minf(velocity.y + GRAVITY * delta, MAX_FALL)
+		# variable jump: let go early and the hop is cut short
+		var g := GRAVITY
+		if velocity.y < -60.0 and not jump_down:
+			g = GRAVITY * 1.9
+		elif absf(velocity.y) < 95.0 and jump_down:
+			g = GRAVITY * 0.72          # a beat of hang time at the top of the arc
+		elif velocity.y > 0.0:
+			g = GRAVITY * 1.08          # fall a little faster than you rise
+		velocity.y = minf(velocity.y + g * delta, MAX_FALL)
 		if wall_sliding:
 			velocity.y = minf(velocity.y, WALL_SLIDE_V)
 			facing = int(wall_dir)
@@ -263,6 +274,11 @@ func _physics_process(delta: float) -> void:
 				_play_sound(_snd_jump, -3.0, randf_range(1.05, 1.15))
 
 	move_and_slide()
+
+	if is_on_floor() and not _was_on_floor and _fall_speed > 120.0:
+		landed.emit()
+	_was_on_floor = is_on_floor()
+	_fall_speed = velocity.y
 
 	# slide starts from a press of down while running on the ground
 	if Input.is_action_pressed("ui_down") or Input.is_key_pressed(KEY_S):
