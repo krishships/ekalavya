@@ -18,6 +18,8 @@ var _base_y := 0.0
 var _t := 0.0
 var _hurt_t := 0.0
 var _dead_t := 0.0
+var _base_scale := Vector2.ONE
+var _damage_scale_t := 0.0
 
 
 func setup(x: float, y: float, l: float, r: float, k: String = "patrol") -> void:
@@ -26,13 +28,18 @@ func setup(x: float, y: float, l: float, r: float, k: String = "patrol") -> void
 	left_x = l
 	right_x = r
 	kind = k
+	speed = 26.0
+	hp = 1
+	boss = false
+	_base_scale = Vector2.ONE
 	if kind == "hopper":
 		speed = 46.0
 	elif kind == "boss":
 		speed = 34.0
 		hp = 3
 		boss = true
-		scale = Vector2(2.1, 2.1)
+		_base_scale = Vector2(2.1, 2.1)
+	scale = _base_scale
 
 
 func _ready() -> void:
@@ -48,14 +55,19 @@ func _ready() -> void:
 
 
 func _process(delta: float) -> void:
-	_t += delta
-	_hurt_t = maxf(0.0, _hurt_t - delta)
 	if not alive:
 		_dead_t += delta
 		modulate.a = maxf(0.0, 1.0 - _dead_t * 4.0)
-		scale = Vector2.ONE * (1.0 + _dead_t * 1.6)
+		scale = _base_scale * (1.0 + _dead_t * 1.6)
 		if _dead_t > 0.3:
 			queue_free()
+		queue_redraw()
+		return
+	_t += delta
+	_hurt_t = maxf(0.0, _hurt_t - delta)
+	_damage_scale_t = maxf(0.0, _damage_scale_t - delta)
+	# a short damage reaction, never a permanent shrink
+	scale = _base_scale * (0.92 if _damage_scale_t > 0.0 else 1.0)
 	queue_redraw()
 
 
@@ -75,17 +87,18 @@ func _physics_process(delta: float) -> void:
 		else:
 			position.y = _base_y
 	if position.x <= left_x:
+		position.x = left_x
 		dir = 1.0
 	elif position.x >= right_x:
+		position.x = right_x
 		dir = -1.0
 
 
 func _draw() -> void:
 	var squash := 1.0 + sin(_t * 5.0) * 0.10
-	var hop := absf(sin(_t * 5.0)) * 4.0
 	var w := 17.0 * squash
 	var h := 15.0 / squash
-	var c := Vector2(0, -h - hop * 0.4)
+	var c := Vector2(0, -h)
 	var col := INK
 	if _hurt_t > 0.0:
 		col = RED
@@ -103,7 +116,7 @@ func _draw() -> void:
 		# a horn and a wider mouth so the two kinds read apart at a glance
 		draw_colored_polygon(PackedVector2Array([
 			Vector2(-6.0 * dir, -h * 1.8), Vector2(6.0 * dir, -h * 1.8), Vector2(0.0, -h * 2.6)]), col)
-	var eye := Vector2(4.0 * dir, -h - 1.0 - hop * 0.4)
+	var eye := Vector2(4.0 * dir, -h - 1.0)
 	draw_circle(eye + Vector2(-4, 0), 2.6, Color(0.98, 0.976, 0.96, 1))
 	draw_circle(eye + Vector2(4, 0), 2.6, Color(0.98, 0.976, 0.96, 1))
 	draw_circle(eye + Vector2(-4 + dir, 0), 1.2, INK)
@@ -120,7 +133,8 @@ func die() -> void:
 	if hp > 1:
 		hp -= 1
 		_hurt_t = 0.25
-		scale *= 0.82
+		_damage_scale_t = 0.12
+		queue_redraw()
 		return
 	alive = false
 	_hurt_t = 0.2
