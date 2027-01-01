@@ -121,6 +121,12 @@ var _jit_off := Vector2.ZERO
 var _jit_on := false
 var _fx_on := true
 var _volume := 80
+var chain := 0
+var chain_t := 0.0
+var score := 0
+var _combo_text := ""
+var _combo_t := 0.0
+var _combo_label: Label
 
 
 func _ready() -> void:
@@ -381,7 +387,7 @@ func map_rects() -> Array:
 func _update_hud() -> void:
 	var pg := cur_panel / 6 + 1
 	var pn := cur_panel % 6 + 1
-	hud.text = "PAGE %d   -   PANEL %d / 6   -   %s   -   %s" % [pg, pn, PANELS[cur_panel]["name"], "BOW" if has_bow else "NO BOW"]
+	hud.text = "PAGE %d   -   PANEL %d / 6   -   %s   -   %s   -   %d" % [pg, pn, PANELS[cur_panel]["name"], "BOW" if has_bow else "NO BOW", score]
 
 
 func _goto_panel(i: int) -> void:
@@ -458,6 +464,16 @@ func _build_hud() -> void:
 	fps_label.add_theme_color_override("font_color", Color(0.55, 0.55, 0.58, 1))
 	layer.add_child(fps_label)
 	layer.add_child(hud)
+
+	_combo_label = Label.new()
+	_combo_label.position = Vector2(0, 60)
+	_combo_label.size = Vector2(640, 30)
+	_combo_label.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+	_combo_label.add_theme_font_override("font", font)
+	_combo_label.add_theme_font_size_override("font_size", 26)
+	_combo_label.add_theme_color_override("font_color", RED)
+	_combo_label.text = ""
+	layer.add_child(_combo_label)
 
 	_hint = Label.new()
 	_hint.position = Vector2(10, 342)
@@ -659,6 +675,18 @@ func _process(delta: float) -> void:
 			_dust_t = 0.05
 			fx.dust(player.global_position, -player.facing)
 
+	if chain_t > 0.0:
+		chain_t -= delta
+		if chain_t <= 0.0:
+			chain = 0
+	if _combo_t > 0.0:
+		_combo_t -= delta
+		if _combo_t <= 0.0:
+			_combo_text = ""
+	if _combo_label:
+		_combo_label.text = _combo_text
+		_combo_label.visible = _combo_t > 0.0
+
 	# a page is cleared when its last panel has no enemy left: turn the page
 	if cur_panel % 6 == 5:
 		var left := 0
@@ -751,16 +779,48 @@ func _on_shot(from: Vector2, dir: int) -> void:
 				return
 
 	if best:
-		if fx:
-			fx.burst(best.global_position + Vector2(0, -14), RED)
-			fx.burst(best.global_position + Vector2(0, -14), INK)
-		best.die()
-		_sfx.stream = load("res://assets/sounds/explosion.wav")
-		_sfx.volume_db = -6.0
-		_sfx.pitch_scale = 1.2
-		_sfx.play()
-		_hit_stop()
-		_shake = 3.0
+		_hit_enemy(best)
+
+
+func _hit_enemy(e: Node) -> void:
+	if fx:
+		fx.burst(e.global_position + Vector2(0, -14), RED)
+		fx.burst(e.global_position + Vector2(0, -14), INK)
+	e.die()
+	_sfx.stream = load("res://assets/sounds/explosion.wav")
+	_sfx.volume_db = -6.0
+	_sfx.pitch_scale = 1.2 + 0.12 * float(chain)
+	_sfx.play()
+	_hit_stop()
+	_shake = 3.0
+
+	# INK CHAIN: an arrow that drops one blot can leap to the next within 0.8s
+	chain += 1
+	chain_t = 0.8
+	score += 100 * chain
+	if chain >= 3:
+		_combo_text = "INK CHAIN x%d!" % chain
+		_combo_t = 1.6
+		# a slow-motion ink burst for the third link
+		Engine.time_scale = 0.35
+		var tm := get_tree().create_timer(1.1, true, false, true)
+		tm.timeout.connect(func(): Engine.time_scale = 1.0)
+	else:
+		_combo_text = "INK CHAIN x%d" % chain
+		_combo_t = 0.9
+
+	# the chain leaps to the nearest living blot within 220 px
+	var nxt: Node = null
+	var nd := 220.0
+	for o in enemies:
+		if o == e or not is_instance_valid(o) or not o.alive:
+			continue
+		var d: float = o.global_position.distance_to(e.global_position)
+		if d < nd:
+			nd = d
+			nxt = o
+	if nxt:
+		_hit_enemy(nxt)
 
 
 func _knock_back() -> void:
