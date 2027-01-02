@@ -49,63 +49,64 @@ func _process(delta: float) -> void:
 
 
 func _draw() -> void:
-	# painted restyle: deep violet page, cream type, torch-orange accent
-	var DEEP := Color("1b1230")
-	var CARD := Color("241436")
-	var CREAM := Color("ffe8c2")
-	var WARM := Color("d9a066")
-	var TORCH := Color("f0a04b")
-	var MIST := Color("8fd0c8")
+	# the map IS a manga page: paper, black gutters, one panel per screen
+	var PAPER := Color("f2e7cf")
+	var INK := Color("120d16")
+	var RED := Color("c8402a")
+	var GOLD := Color("a8732a")
 
-	draw_rect(Rect2(0, 0, 640, 360), Color(DEEP, 0.94), true)
+	draw_rect(Rect2(0, 0, 640, 360), Color(0.03, 0.02, 0.04, 0.90), true)
+	var page := Rect2(26, 18, 588, 324)
+	draw_rect(page, PAPER, true)
+	draw_rect(page, INK, false, 3.0)
 
-	var card := Rect2(20, 22, 600, 316)
-	draw_rect(card, CARD, true)
-	draw_rect(card, Color(TORCH, 0.85), false, 2.0)
-	draw_rect(card.grow(-6), Color(MIST, 0.25), false, 1.0)
+	draw_string(font, Vector2(page.position.x + 16, page.position.y + 24),
+		"EKALAVYA - ACT I   PAGE %d / 2" % (page_cur() / 6 + 1), HORIZONTAL_ALIGNMENT_LEFT, -1, 14, INK)
+	draw_string(font, Vector2(page.position.x + 16, page.position.y + 38),
+		"READ RIGHT TO LEFT, TOP TO BOTTOM", HORIZONTAL_ALIGNMENT_LEFT, -1, 8, GOLD)
 
-	draw_string(font, Vector2(card.position.x + 18, card.position.y + 26),
-		"THE PAGE - ACT I  ( PAGE %d / 2 )" % (page.cur_panel / 6 + 1), HORIZONTAL_ALIGNMENT_LEFT, -1, 15, CREAM)
-	draw_string(font, Vector2(card.position.x + 18, card.position.y + 42),
-		"READ RIGHT TO LEFT, TOP TO BOTTOM", HORIZONTAL_ALIGNMENT_LEFT, -1, 8, WARM)
-
-	if page == null:
+	if page_node() == null:
 		return
 
-	var rects: Array = page.map_rects()
-	var base: int = (page.cur_panel / 6) * 6
-	var s := 0.52
-	var ox := card.position.x + 22.0
-	var oy := card.position.y + 58.0
-	for i in rects.size():
-		var r: Rect2 = rects[i]
-		var mr := Rect2(ox + (r.position.x - 110.0) * s, oy + (r.position.y - 12.0) * s,
-			r.size.x * s, r.size.y * s)
-		var done: bool = (base + i) < visited.size() and bool(visited[base + i])
-		var here: bool = (base + i) == current
-		draw_rect(mr, Color(TORCH, 0.85) if done else Color(CARD.lightened(0.06), 0.95), true)
-		draw_rect(mr, Color(CREAM, 0.55), false, 1.5)
+	var base: int = (page_cur() / 6) * 6
+	var names: Array = page_node().PANELS
+	var cols := 2
+	var rows := 3
+	var gw := 8.0
+	var x0 := page.position.x + 16.0
+	var y0 := page.position.y + 52.0
+	var cw := (page.size.x - 32.0 - gw) / float(cols)
+	var ch := (page.size.y - 52.0 - 44.0 - gw * float(rows - 1)) / float(rows)
+	for k in 6:
+		var col := k % cols
+		var row := k / cols
+		# right to left inside a row
+		var rx := x0 + float(cols - 1 - col) * (cw + gw)
+		var r := Rect2(rx, y0 + float(row) * (ch + gw), cw, ch)
+		var idx := base + k
+		var done: bool = idx < visited.size() and bool(visited[idx])
+		var here: bool = idx == current
+		draw_rect(r, Color("efe2c6") if not done else Color("e2d3b4"), true)
+		draw_rect(r, INK, false, 2.5)
+		# the number, big in the corner
+		draw_string(font, Vector2(r.position.x + 8, r.position.y + 20), str(k + 1), HORIZONTAL_ALIGNMENT_LEFT, -1, 18, INK)
 		if here:
-			var grow := 1.0 + sin(t * 4.0) * 0.6
-			draw_rect(mr.grow(grow), MIST, false, 2.0)
-		draw_string(font, Vector2(mr.position.x + mr.size.x * 0.5 - 4, mr.position.y + mr.size.y * 0.5 + 5),
-			str(i + 1), HORIZONTAL_ALIGNMENT_LEFT, -1, 14, DEEP if done else CREAM)
+			var g := 1.0 + sin(t * 4.0) * 1.2
+			draw_rect(r.grow(g), RED, false, 2.5)
+		var nm: String = "?"
+		if idx < names.size():
+			nm = String(names[idx]["name"])
+		draw_string(font, Vector2(r.position.x + 8, r.position.y + r.size.y - 12), nm, HORIZONTAL_ALIGNMENT_LEFT, -1, 9, INK)
+		if done:
+			draw_string(font, Vector2(r.position.x + r.size.x - 30, r.position.y + 20), "READ", HORIZONTAL_ALIGNMENT_LEFT, -1, 8, GOLD)
 
-	var lx := card.position.x + 402.0
-	var ly := card.position.y + 70.0
-	draw_rect(Rect2(lx, ly, 12, 12), Color(TORCH, 0.85), true)
-	draw_string(font, Vector2(lx + 18, ly + 10), "READ", HORIZONTAL_ALIGNMENT_LEFT, -1, 8, CREAM)
-	draw_rect(Rect2(lx, ly + 20, 12, 12), Color(CARD.lightened(0.06), 0.95), true)
-	draw_rect(Rect2(lx, ly + 20, 12, 12), Color(CREAM, 0.55), false, 1.5)
-	draw_string(font, Vector2(lx + 18, ly + 30), "TO READ", HORIZONTAL_ALIGNMENT_LEFT, -1, 8, CREAM)
-	draw_rect(Rect2(lx, ly + 40, 12, 12), MIST, false, 2.0)
-	draw_string(font, Vector2(lx + 18, ly + 50), "YOU ARE HERE", HORIZONTAL_ALIGNMENT_LEFT, -1, 8, CREAM)
+	draw_string(font, Vector2(page.position.x + 16, page.position.y + page.size.y - 12),
+		"M / ESC - BACK TO THE PAGE", HORIZONTAL_ALIGNMENT_LEFT, -1, 8, GOLD)
 
-	var seal := Rect2(card.position.x + 528, card.position.y + 250, 46, 46)
-	draw_rect(seal, Color(TORCH, 0.9), true)
-	draw_string(font, Vector2(seal.position.x + 6, seal.position.y + 18), "EKA", HORIZONTAL_ALIGNMENT_LEFT, -1, 9, DEEP)
-	draw_string(font, Vector2(seal.position.x + 6, seal.position.y + 30), "LAV", HORIZONTAL_ALIGNMENT_LEFT, -1, 9, DEEP)
-	draw_string(font, Vector2(seal.position.x + 6, seal.position.y + 41), "YA", HORIZONTAL_ALIGNMENT_LEFT, -1, 9, DEEP)
 
-	draw_string(font, Vector2(card.position.x + 18, card.position.y + 306),
-		"M / ESC  -  BACK TO THE PAGE", HORIZONTAL_ALIGNMENT_LEFT, -1, 8, WARM)
+func page_node() -> Node:
+	return page
+
+
+func page_cur() -> int:
+	return page.cur_panel
