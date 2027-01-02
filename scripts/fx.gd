@@ -1,103 +1,75 @@
 extends Node2D
-## Short-lived ink effects: dash streaks, landing dust, arrows, hit bursts.
-## Drawn on top of the page and redrawn every frame, so the page itself can
-## stay static and cheap.
+## Short-lived effects: dust, dash streaks, sparks, rings and floating words.
 
-const INK := Color(0.05, 0.05, 0.06, 1)
-const RED := Color(0.78, 0.16, 0.12, 1)
+const Kit := preload("res://scripts/art/kit.gd")
 
-var aim_on := false
-var aim_from := Vector2.ZERO
-var aim_dir := 1.0
-var aim_angle := 0.0
-var parts: Array = []     # {p, v, life, max, col, w, kind}
-var arrows: Array = []    # {p, v, life}
+var parts: Array = []
+var _font: Font
+
+
+func _ready() -> void:
+	z_index = 8
+	_font = load("res://assets/fonts/YatraOne-Regular.ttf")
+
+
+func _add(kind: String, p: Vector2, v: Vector2, life: float, col: Color, w: float, txt := "") -> void:
+	parts.append({"k": kind, "p": p, "v": v, "t": 0.0, "max": life, "col": col, "w": w, "txt": txt})
 
 
 func dust(pos: Vector2, dir: int = 0) -> void:
-	for i in 4:
-		parts.append({
-			"p": pos + Vector2(randf_range(-6, 6), randf_range(-3, 1)),
-			"v": Vector2(dir * randf_range(10, 40) + randf_range(-14, 14), randf_range(-34, -10)),
-			"life": 0.0, "max": randf_range(0.25, 0.5),
-			"col": Color(0.05, 0.05, 0.06, 0.55), "w": randf_range(1.0, 2.2), "kind": 0,
-		})
+	for i in 6:
+		_add("puff", pos + Vector2(randf_range(-7, 7), randf_range(-3, 1)),
+			Vector2(dir * randf_range(10, 40) + randf_range(-26, 26), randf_range(-30, -8)),
+			randf_range(0.25, 0.5), Color(1, 0.93, 0.82, 0.5), randf_range(1.4, 3.2))
 
 
 func streak(pos: Vector2, dir: int) -> void:
-	parts.append({
-		"p": pos + Vector2(randf_range(-8, 8), randf_range(-34, -4)),
-		"v": Vector2(-dir * randf_range(40, 90), randf_range(-6, 6)),
-		"life": 0.0, "max": 0.22,
-		"col": Color(0.05, 0.05, 0.06, 0.45), "w": randf_range(1.0, 2.0), "kind": 1,
-	})
+	_add("line", pos + Vector2(randf_range(-8, 8), randf_range(-44, -6)), Vector2(-dir * randf_range(120, 220), 0),
+		0.2, Color(1, 0.9, 0.7, 0.6), randf_range(1.0, 2.2))
 
 
-func burst(pos: Vector2, col: Color = INK) -> void:
-	for i in 10:
+func burst(pos: Vector2, col: Color = Color.WHITE, n := 12) -> void:
+	for i in n:
 		var a := randf() * TAU
-		parts.append({
-			"p": pos,
-			"v": Vector2(cos(a), sin(a)) * randf_range(40, 130),
-			"life": 0.0, "max": randf_range(0.2, 0.42),
-			"col": col, "w": randf_range(1.5, 3.0), "kind": 0,
-		})
+		_add("line", pos, Vector2.from_angle(a) * randf_range(60, 210), randf_range(0.18, 0.42), col, randf_range(1.4, 3.0))
+	_add("flash", pos, Vector2.ZERO, 0.12, col, 14.0)
 
 
-func arrow(pos: Vector2, dir: int) -> void:
-	arrows.append({"p": pos, "v": Vector2(dir * 620.0, 0.0), "life": 0.0})
+func ring(pos: Vector2, col: Color, radius: float) -> void:
+	_add("ring", pos, Vector2.ZERO, 0.35, col, radius)
+
+
+func word(pos: Vector2, txt: String, col: Color, size := 14) -> void:
+	_add("word", pos, Vector2(0, -26), 0.9, col, size, txt)
 
 
 func _process(delta: float) -> void:
 	for i in range(parts.size() - 1, -1, -1):
 		var q: Dictionary = parts[i]
-		q["life"] += delta
+		q["t"] += delta
 		q["p"] += q["v"] * delta
-		q["v"].y += 240.0 * delta
-		if q["life"] >= q["max"]:
+		if q["k"] != "word":
+			q["v"] *= 1.0 - 3.0 * delta
+		if q["t"] >= q["max"]:
 			parts.remove_at(i)
-	for i in range(arrows.size() - 1, -1, -1):
-		var a: Dictionary = arrows[i]
-		a["life"] += delta
-		a["p"] += a["v"] * delta
-		if a["life"] > 0.55:
-			arrows.remove_at(i)
 	queue_redraw()
 
 
 func _draw() -> void:
-	if aim_on:
-		# the shot line: 12 dots that fade with distance
-		for i in 12:
-			var dv := Vector2(aim_dir * cos(aim_angle), sin(aim_angle))
-			var p: Vector2 = aim_from + dv * (30.0 + float(i) * 26.0)
-			if p.x < 6.0 or p.x > 634.0 or p.y < 6.0 or p.y > 354.0:
-				break
-			draw_circle(p, 2.0, Color(0.05, 0.05, 0.06, 0.55 - float(i) * 0.035))
-		draw_circle(aim_from + Vector2(aim_dir * cos(aim_angle), sin(aim_angle)) * 30.0, 3.0, RED)
-
-	for a in arrows:
-		var p: Vector2 = a["p"]
-		var d := signf(a["v"].x)
-		var k: float = clampf(1.0 - float(a["life"]) / 0.55, 0.0, 1.0)
-		# the trail fades out behind the shaft
-		for i in 5:
-			var seg := 34.0 + float(i) * 16.0
-			draw_line(p - Vector2(d * seg, 0), p - Vector2(d * (seg + 14.0), 0),
-				Color(0.05, 0.05, 0.06, 0.16 * k * (1.0 - float(i) / 6.0)), 1.4, true)
-		# shaft, head, and two fletching strokes
-		draw_line(p, p - Vector2(d * 24.0, 0), INK, 2.2, true)
-		draw_colored_polygon(PackedVector2Array([
-			p + Vector2(d * 6.0, 0), p - Vector2(d * 5.0, -4.5), p - Vector2(d * 5.0, 4.5)]), INK)
-		draw_line(p - Vector2(d * 18.0, 0), p - Vector2(d * 24.0, -4.0), INK, 1.8, true)
-		draw_line(p - Vector2(d * 18.0, 0), p - Vector2(d * 24.0, 4.0), INK, 1.8, true)
-		# a red fletching tick, the one accent colour on the arrow
-		draw_line(p - Vector2(d * 14.0, 0), p - Vector2(d * 18.0, -3.0), RED, 1.8, true)
 	for q in parts:
-		var k: float = 1.0 - float(q["life"]) / float(q["max"])
+		var k: float = 1.0 - q["t"] / q["max"]
 		var c: Color = q["col"]
 		c.a *= k
-		if int(q["kind"]) == 1:
-			draw_line(q["p"], q["p"] + q["v"] * 0.05, c, q["w"], true)
-		else:
-			draw_circle(q["p"], q["w"] * k, c)
+		var p: Vector2 = q["p"]
+		match q["k"]:
+			"puff": draw_circle(p, q["w"] * (1.6 - k), Color(c, c.a * 0.7))
+			"line": draw_line(p, p - q["v"] * 0.05, c, q["w"] * k, true)
+			"ring": draw_arc(p, q["w"] * (1.0 - k * k) + 2.0, 0, TAU, 32, c, 2.5 * k + 0.5, true)
+			"flash":
+				for a in 4:
+					var d: Vector2 = Vector2.from_angle(a * PI * 0.5 + 0.4) * q["w"] * (1.5 - k)
+					draw_colored_polygon(PackedVector2Array([p + d, p + d.orthogonal() * 0.18, p - d.orthogonal() * 0.18]), Color(1, 1, 1, k))
+			"word":
+				var pos := p + Vector2(-60, 0)
+				draw_string_outline(_font, pos, q["txt"], HORIZONTAL_ALIGNMENT_CENTER, 120, int(q["w"]), 4, Color(0.05, 0.02, 0.06, minf(1.0, k * 2.0)))
+				draw_string(_font, pos, q["txt"], HORIZONTAL_ALIGNMENT_CENTER, 120, int(q["w"]), Color(q["col"], minf(1.0, k * 2.0)))

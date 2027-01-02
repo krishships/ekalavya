@@ -1,192 +1,185 @@
 extends Node2D
-## Ekalavya, drawn in ink: a solid silhouette built from brush shapes, posed
-## from the player's state. No sprite sheet, no pixel art.
+## Animates Ekalavya: blends joint poses from the player's state, simulates the
+## sash and hair, draws the bow along the aim, and leaves dash afterimages.
 
-const INK := Color(0.05, 0.05, 0.06, 1)
-const RED := Color(0.78, 0.16, 0.12, 1)
+const Fig := preload("res://scripts/art/figure.gd")
 
 var p: CharacterBody2D
-var _tex: Texture2D
-var _grain: Texture2D
-var _tex_ready := false
+var look: Dictionary = Fig.look()
+var j: Dictionary = Fig.stand()
 var t := 0.0
+var _sash: Array = []
+var _hair: Array = []
+var _ghosts: Array = []
+var _ghost_t := 0.0
+var _last_pos := Vector2.ZERO
 
 
-func _tex_poly(pts: PackedVector2Array) -> void:
-	if _grain == null:
-		draw_colored_polygon(pts, INK)
-		return
-	var uvs := PackedVector2Array()
-	var cols := PackedColorArray()
-	for q in pts:
-		uvs.append(Vector2(q.x + 40.0, q.y + 70.0) / 64.0)
-		cols.append(INK)
-	draw_polygon(pts, cols, uvs, _grain)
+func _ready() -> void:
+	light_mask = 2
+
+
+func reset() -> void:
+	_sash.clear()
+	_hair.clear()
+	_ghosts.clear()
+
+
+func _target() -> Dictionary:
+	var g := Fig.stand()
+	var st: String = p.art_state
+	var ph: float = p.art_phase
+	match st:
+		"idle":
+			var b := sin(t * 2.4)
+			g["chest"] += Vector2(0, b * 0.8)
+			g["head"] += Vector2(0, b * 1.1)
+			g["ha_f"] += Vector2(0, b * 0.9)
+			g["ha_b"] += Vector2(0, b * 0.5)
+		"run":
+			var bob := -absf(sin(ph)) * 2.2
+			g["hip"] = Vector2(0, -25 + bob)
+			g["chest"] = Vector2(4, -37 + bob)
+			g["head"] = Vector2(8, -47 + bob)
+			g["ft_f"] = Vector2(cos(ph) * 12.0 + 1.0, -maxf(0.0, -sin(ph)) * 11.0)
+			g["ft_b"] = Vector2(cos(ph + PI) * 12.0 - 1.0, -maxf(0.0, -sin(ph + PI)) * 11.0)
+			g["ha_f"] = Vector2(11.0 + cos(ph) * -3.0, -28 + bob)
+			g["ha_b"] = Vector2(-3.0 + cos(ph) * 12.0, -29 + bob - absf(cos(ph)) * 3.0)
+		"jump":
+			g.merge({"hip": Vector2(0, -27), "chest": Vector2(3, -39), "head": Vector2(6, -50),
+				"ft_f": Vector2(8, -12), "ft_b": Vector2(-7, -5), "ha_f": Vector2(13, -33), "ha_b": Vector2(-9, -43)}, true)
+		"fall":
+			var f := sin(t * 14.0)
+			g.merge({"hip": Vector2(0, -26), "chest": Vector2(0, -39), "head": Vector2(3, -50),
+				"ft_f": Vector2(9, -5), "ft_b": Vector2(-10, -9), "ha_f": Vector2(15, -40 + f), "ha_b": Vector2(-13, -38 - f)}, true)
+		"wall":
+			g.merge({"hip": Vector2(-1, -26), "chest": Vector2(1, -39), "head": Vector2(-1, -50),
+				"ft_f": Vector2(8, -8), "ft_b": Vector2(4, -18), "ha_f": Vector2(11, -50), "ha_b": Vector2(9, -31)}, true)
+		"dash":
+			g.merge({"hip": Vector2(-5, -21), "chest": Vector2(7, -28), "head": Vector2(18, -33),
+				"ft_f": Vector2(-18, -10), "ft_b": Vector2(-22, -22), "ha_f": Vector2(21, -24), "ha_b": Vector2(-10, -30)}, true)
+		"slide":
+			g.merge({"hip": Vector2(-3, -8), "chest": Vector2(-9, -18), "head": Vector2(-9, -29),
+				"ft_f": Vector2(19, -2), "ft_b": Vector2(8, -5), "ha_f": Vector2(8, -16), "ha_b": Vector2(-18, -3)}, true)
+		"hurt":
+			g.merge({"hip": Vector2(-1, -24), "chest": Vector2(-6, -36), "head": Vector2(-9, -46),
+				"ft_f": Vector2(10, -6), "ft_b": Vector2(-3, -2), "ha_f": Vector2(8, -46), "ha_b": Vector2(-18, -40)}, true)
+		"dead":
+			g.merge({"hip": Vector2(-2, -11), "chest": Vector2(3, -21), "head": Vector2(10, -25),
+				"ft_f": Vector2(9, -1), "ft_b": Vector2(-14, -1), "ha_f": Vector2(15, -5), "ha_b": Vector2(6, -3)}, true)
+		"kneel":
+			g.merge({"hip": Vector2(-2, -15), "chest": Vector2(0, -28), "head": Vector2(3, -39),
+				"ft_f": Vector2(11, 0), "ft_b": Vector2(-15, -1), "ha_f": Vector2(13, -19), "ha_b": Vector2(-2, -14)}, true)
+	if p.squash > 0.02 and st in ["idle", "run"]:
+		var k: float = minf(1.0, p.squash * 3.5)
+		g["hip"] += Vector2(0, 7.0 * k)
+		g["chest"] += Vector2(2.0 * k, 9.0 * k)
+		g["head"] += Vector2(3.0 * k, 10.0 * k)
+	return g
 
 
 func _process(delta: float) -> void:
+	if p == null:
+		return
 	t += delta
-	if not _tex_ready:
-		_tex_ready = true
-		if ResourceLoader.exists("res://assets/textures/brush_stroke_01.png"):
-			_tex = load("res://assets/textures/brush_stroke_01.png")
-		if ResourceLoader.exists("res://assets/textures/paper_grain.png"):
-			_grain = load("res://assets/textures/paper_grain.png")
+	var g := _target()
+	var aiming: bool = p.drawing or p.release_t > 0.0
+	if aiming and p.art_state not in ["dash", "slide", "hurt", "dead"]:
+		var d := Vector2.RIGHT.rotated(p.aim)
+		var sh: Vector2 = g["chest"] + Vector2(1, -3)
+		g["chest"] += Vector2(-d.x * 1.5, 0)
+		g["ha_f"] = sh + d * 18.0
+		if p.drawing:
+			g["ha_b"] = sh + d * (13.0 - 14.0 * p.charge())
+		else:
+			# follow-through: the string hand snaps back past the ear
+			g["ha_b"] = sh - d * 7.0 + Vector2(0, -3)
+		g["head"] += Vector2(d.x * 0.5, d.y * 1.5)
+	var k := 1.0 - exp(-delta * (34.0 if p.art_state in ["run", "dash", "slide"] or aiming else 18.0))
+	for key in ["hip", "chest", "head", "ha_f", "ha_b", "ft_f", "ft_b"]:
+		j[key] = (j[key] as Vector2).lerp(g[key], k)
+	Fig.solve(j)
+
+	var flip := Vector2(p.facing, 1)
+	var anchor: Vector2 = global_position + (j["hip"] as Vector2) * flip + Vector2(-p.facing * 5.0, -2)
+	var knot: Vector2 = global_position + (j["head"] as Vector2) * flip + Vector2(-p.facing * 7.0, -3)
+	if global_position.distance_to(_last_pos) > 80.0:
+		reset()
+	_last_pos = global_position
+	_chain(_sash, anchor, 7, 4.2, delta, Vector2(-p.facing * 120.0, 190.0))
+	_chain(_hair, knot, 4, 3.0, delta, Vector2(-p.facing * 140.0, 260.0))
+
+	_ghost_t -= delta
+	if p.state == "dash" and _ghost_t <= 0.0:
+		_ghost_t = 0.03
+		_ghosts.append([global_position, j.duplicate(), p.facing, 0.24])
+	for gh in _ghosts:
+		gh[3] -= delta
+	_ghosts = _ghosts.filter(func(gh): return gh[3] > 0.0)
 	queue_redraw()
+
+
+## Verlet ribbon in world space, so it trails behind real movement.
+func _chain(c: Array, anchor: Vector2, n: int, seg: float, delta: float, force: Vector2) -> void:
+	if c.size() != n:
+		c.clear()
+		for i in n:
+			c.append([anchor + Vector2(0, i * seg), anchor + Vector2(0, i * seg)])
+	c[0][0] = anchor
+	for i in range(1, n):
+		var cur: Vector2 = c[i][0]
+		var vel: Vector2 = (cur - c[i][1]) * 0.9
+		var wave := Vector2(0, sin(t * 7.0 - i * 0.9) * 60.0)
+		c[i][1] = cur
+		c[i][0] = cur + vel + (force + wave) * delta * delta
+		var d: Vector2 = c[i][0] - c[i - 1][0]
+		c[i][0] = c[i - 1][0] + d.normalized() * seg
+
+
+func _ribbon(c: Array, w: float, col: Color) -> void:
+	for i in range(1, c.size()):
+		var a: Vector2 = c[i - 1][0] - global_position
+		var b: Vector2 = c[i][0] - global_position
+		var k := 1.0 - float(i) / c.size()
+		draw_line(a, b, Fig.LINE, w * (0.4 + k) + 2.0, true)
+		draw_line(a, b, col, w * (0.4 + k), true)
 
 
 func _draw() -> void:
 	if p == null:
 		return
-	var st: String = p.art_state
-	var ph: float = p.art_phase
-	# landing squash: wider and shorter for a moment after a heavy landing
+	for gh in _ghosts:
+		var flat := Color(look["rim"], gh[3] * 1.6)
+		var ghost := Fig.look({"skin": flat, "skin2": flat, "cloth": flat, "cloth2": flat, "hair": flat,
+			"sash": flat, "line": Color(0, 0, 0, 0), "rim": flat, "eye": flat, "quiver": false, "feather": false})
+		draw_set_transform(gh[0] - global_position, 0.0, Vector2(gh[2], 1))
+		Fig.draw_back(self, gh[1], ghost)
+		Fig.draw_front(self, gh[1], ghost)
+	draw_set_transform(Vector2.ZERO)
+	if p.is_on_floor():
+		draw_colored_polygon(PackedVector2Array([Vector2(-13, 0), Vector2(0, -2.5), Vector2(13, 0), Vector2(0, 2.5)]), Color(0, 0, 0, 0.28))
+	# blink while invulnerable after a hit
+	if p.invuln > 0.0 and p.state != "dead" and int(t * 18.0) % 2 == 0:
+		modulate = Color(1.6, 1.2, 1.2, 0.5)
+	else:
+		modulate = Color.WHITE
+	_ribbon(_sash, 2.6, look["sash"])
+	_ribbon(_hair, 2.2, look["hair"])
+
 	var sq: float = p.squash
-	draw_set_transform(Vector2.ZERO, 0.0, Vector2(float(p.facing) * (1.0 + sq * 0.6), 1.0 - sq))
-
-	if st == "slide":
-		_slide()
-		draw_set_transform(Vector2.ZERO, 0.0, Vector2.ONE)
-		return
-	if st == "dash":
-		_dash()
-		draw_set_transform(Vector2.ZERO, 0.0, Vector2.ONE)
-		return
-
-	# default standing pose
-	var hip := Vector2(0, -24)
-	var neck := Vector2(1, -40)
-	var head := Vector2(3, -48)
-	var knee_a := Vector2(-5, -13)
-	var knee_b := Vector2(5, -13)
-	var foot_a := Vector2(-6, 0)
-	var foot_b := Vector2(7, 0)
-	var elbow_f := Vector2(5, -35)
-	var hand_f := Vector2(8, -30)
-	var elbow_b := Vector2(-3, -35)
-	var hand_b := Vector2(-6, -31)
-	var bow := true
-	var lean := 0.0
-
-	match st:
-		"idle":
-			var b := sin(t * 2.2) * 1.1
-			head += Vector2(0, b)
-			neck += Vector2(0, b * 0.8)
-			hip += Vector2(0, b * 0.4)
-			hand_f += Vector2(0, b)
-		"run":
-			var s := sin(ph)
-			var c := cos(ph)
-			var b := absf(s) * 1.8
-			lean = 0.12
-			hip = Vector2(0, -24 - b)
-			neck = Vector2(2, -40 - b)
-			head = Vector2(4, -48 - b)
-			foot_a = Vector2(-10 * s, -maxf(0.0, c) * 6.0)
-			foot_b = Vector2(10 * s, -maxf(0.0, -c) * 6.0)
-			knee_a = Vector2(-5 * s - 2, -13 - b)
-			knee_b = Vector2(5 * s + 2, -13 - b)
-			elbow_f = Vector2(4 + 3 * s, -35 - b)
-			hand_f = Vector2(8 + 5 * s, -30 - b)
-			elbow_b = Vector2(-3 - 3 * s, -35 - b)
-			hand_b = Vector2(-6 - 5 * s, -30 - b)
-		"jump":
-			hip = Vector2(0, -25)
-			neck = Vector2(2, -41)
-			head = Vector2(4, -49)
-			knee_a = Vector2(-7, -16)
-			foot_a = Vector2(-4, -5)
-			knee_b = Vector2(7, -18)
-			foot_b = Vector2(9, -8)
-			elbow_f = Vector2(6, -37)
-			hand_f = Vector2(9, -44)
-			elbow_b = Vector2(-4, -36)
-			hand_b = Vector2(-7, -42)
-		"fall":
-			hip = Vector2(0, -24)
-			neck = Vector2(1, -40)
-			head = Vector2(2, -48)
-			knee_a = Vector2(-8, -15)
-			foot_a = Vector2(-11, -3)
-			knee_b = Vector2(8, -16)
-			foot_b = Vector2(11, -4)
-			elbow_f = Vector2(7, -35)
-			hand_f = Vector2(11, -33)
-			elbow_b = Vector2(-6, -35)
-			hand_b = Vector2(-10, -33)
-		"wall":
-			hip = Vector2(-2, -24)
-			neck = Vector2(-1, -40)
-			head = Vector2(1, -48)
-			knee_a = Vector2(-6, -14)
-			foot_a = Vector2(-3, -4)
-			knee_b = Vector2(4, -15)
-			foot_b = Vector2(3, -5)
-			elbow_f = Vector2(8, -40)
-			hand_f = Vector2(13, -46)
-			elbow_b = Vector2(-5, -36)
-			hand_b = Vector2(-6, -30)
-		"shoot":
-			hand_b = Vector2(-9, -37)
-			elbow_b = Vector2(-4, -38)
-
-	# ground shadow
-	draw_colored_polygon(Ink.ellipse(Vector2(0, -1), 12.0, 2.5), Color(0.05, 0.05, 0.06, 0.16))
-
-	# far arm, then legs, torso, near arm, head
-	Ink.limb(self, neck, elbow_b, hand_b, 5.0, 4.0, Color(0.05, 0.05, 0.06, 0.58))
-	Ink.limb(self, hip, knee_a, foot_a, 8.0, 5.0)
-	Ink.limb(self, hip, knee_b, foot_b, 8.0, 5.0, Color(0.05, 0.05, 0.06, 0.58))
-	# torso: chest to hip, plus the dhoti skirt — filled with the paper grain
-	# so the ink has texture inside it, not a flat black shape
-	Ink.stroke(self, neck, hip, 13.0, 11.0)
-	_tex_poly(PackedVector2Array([
-		hip + Vector2(-6, -1), hip + Vector2(6, -1),
-		hip + Vector2(9, 9), hip + Vector2(-9, 9)]))
-	Ink.limb(self, neck, elbow_f, hand_f, 5.0, 4.0)
-	# head + topknot
-	_tex_poly(Ink.ellipse(head, 6.8, 7.4))
-	draw_circle(head + Vector2(-1.5, -8.5), 3.0, INK)
-	# a thin paper-white rim light on the leading edge, so the black shape reads
-	draw_arc(head, 6.2, -2.3, -0.4, 10, Color(0.98, 0.976, 0.96, 0.85), 1.6, true)
-	draw_line(neck + Vector2(4.5, 2), hip + Vector2(3.5, 0), Color(0.98, 0.976, 0.96, 0.35), 1.4, true)
-
-	# red sash at the waist
-	draw_line(hip + Vector2(-6, 1), hip + Vector2(6, 1), RED, 2.4, true)
-	if lean > 0.0:
-		draw_line(hip + Vector2(-7, 2), hip + Vector2(-12, 9), RED, 2.0, true)
-
-	if bow:
-		Ink.bow(self, hand_f + Vector2(2, 0), 11.0)
-
-	draw_set_transform(Vector2.ZERO, 0.0, Vector2.ONE)
-
-
-func _dash() -> void:
-	# a stretched smear: the body flat, trailing ink
-	Ink.stroke(self, Vector2(-16, -16), Vector2(10, -20), 11.0, 9.0)
-	draw_colored_polygon(Ink.ellipse(Vector2(15, -22), 7.0, 6.4), INK)
-	draw_circle(Vector2(13, -30), 3.0, INK)
-	Ink.stroke(self, Vector2(-8, -12), Vector2(-20, -8), 6.0, 4.0)
-	Ink.stroke(self, Vector2(2, -13), Vector2(-12, -6), 6.0, 4.0)
-	Ink.stroke(self, Vector2(10, -26), Vector2(20, -30), 5.0, 3.0)
-	draw_line(Vector2(-12, -20), Vector2(-2, -21), RED, 2.2, true)
-	for i in 4:
-		var a := 0.30 - float(i) * 0.06
-		draw_line(Vector2(-22 - i * 6, -18 - i * 2), Vector2(-34 - i * 6, -18 - i * 2),
-			Color(0.05, 0.05, 0.06, a), 1.6, true)
-
-
-func _slide() -> void:
-	Ink.stroke(self, Vector2(-16, -9), Vector2(8, -10), 11.0, 9.0)
-	draw_colored_polygon(Ink.ellipse(Vector2(15, -12), 7.0, 6.4), INK)
-	draw_circle(Vector2(13, -20), 3.0, INK)
-	Ink.stroke(self, Vector2(-4, -7), Vector2(-18, -2), 5.0, 3.0)
-	Ink.stroke(self, Vector2(2, -7), Vector2(-8, -1), 5.0, 3.0)
-	Ink.stroke(self, Vector2(10, -14), Vector2(20, -20), 4.0, 3.0)
-	draw_line(Vector2(-13, -13), Vector2(-2, -14), RED, 2.2, true)
-	for i in 3:
-		var a := 0.30 - float(i) * 0.08
-		draw_line(Vector2(-20 - i * 5, -4 - i * 2), Vector2(-28 - i * 5, -8 - i * 3),
-			Color(0.05, 0.05, 0.06, a), 1.5, true)
+	draw_set_transform(Vector2.ZERO, 0.0, Vector2(p.facing * (1.0 + sq * 0.35), 1.0 - sq * 0.4))
+	Fig.draw_back(self, j, look)
+	if p.has_bow and p.state != "dead":
+		if p.drawing:
+			var c: float = p.charge()
+			var grip: Vector2 = j["ha_f"]
+			var nock: Vector2 = j["ha_b"]
+			Fig.draw_bow(self, grip, p.aim, clampf((grip - nock).length(), 5.0, 18.0), true, look, c if c >= 1.0 else 0.0)
+		elif p.release_t > 0.0:
+			Fig.draw_bow(self, j["ha_f"], p.aim + sin(p.release_t * 80.0) * 0.12, 0.0, false, look)
+		elif p.state == "slide" or p.state == "dash":
+			Fig.draw_bow(self, j["ha_f"], 0.25, 0.0, false, look)
+		else:
+			Fig.draw_bow(self, j["ha_f"], 0.35, 0.0, false, look)
+	Fig.draw_front(self, j, look)
+	draw_set_transform(Vector2.ZERO)

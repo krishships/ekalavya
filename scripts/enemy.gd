@@ -5,6 +5,14 @@ extends Area2D
 const INK := Color(0.05, 0.05, 0.06, 1)
 const RED := Color(0.78, 0.16, 0.12, 1)
 
+var dead: bool:
+	get:
+		return not alive
+var is_boss: bool:
+	get:
+		return boss
+var max_hp := 1
+var title := ""
 var left_x := 0.0
 var right_x := 100.0
 var dir := 1.0
@@ -41,6 +49,18 @@ func setup(x: float, y: float, l: float, r: float, k: String = "patrol") -> void
 		boss = true
 		_base_scale = Vector2(2.1, 2.1)
 	scale = _base_scale
+	max_hp = hp
+
+
+func hurt_shapes() -> Array:
+	return [{"c": global_position + Vector2(0, -15.0 * scale.y), "r": 16.0 * scale.x, "weak": false}]
+
+
+func receive(arrow: Node2D, _shape: Dictionary) -> String:
+	die()
+	if alive and arrow.full:
+		die()
+	return "hit"
 
 
 func _ready() -> void:
@@ -102,7 +122,8 @@ func _draw() -> void:
 	var w := 17.0 * squash
 	var h := 15.0 / squash
 	var c := Vector2(0, -h)
-	var col := INK
+	var col := Color("160a18")
+	draw_circle(Vector2(0, -15), 22.0, Color(1.0, 0.3, 0.35, 0.12))
 	if _hurt_t > 0.0:
 		col = RED
 
@@ -112,7 +133,7 @@ func _draw() -> void:
 		var a := TAU * float(i) / 18.0
 		var r := 1.0 + 0.10 * sin(a * 3.0 + _t * 3.0)
 		pts.append(c + Vector2(cos(a) * w * r, sin(a) * h * r))
-	if _grain and col == INK:
+	if false:
 		var uvs := PackedVector2Array()
 		var cols := PackedColorArray()
 		for q in pts:
@@ -153,6 +174,6 @@ func die() -> void:
 
 
 func _on_body_entered(body: Node) -> void:
-	if alive and body.has_method("hit"):
-		body.hit()
+	if alive and body.has_method("take_hit"):
+		body.take_hit(global_position)
 		_hurt_t = 0.2

@@ -2,9 +2,9 @@ extends Control
 ## Screentone: a halftone dot grid that grows towards the edges of the screen.
 ## Drawn once and redrawn only when the node is resized.
 
-@export var dot_spacing: float = 18.0
+@export var dot_spacing: float = 15.0
 @export var min_dot: float = 0.5
-@export var max_dot: float = 3.0
+@export var max_dot: float = 4.4
 @export var fade_radius: float = 1.25
 @export var ink: Color = Color(0.05, 0.05, 0.06, 1.0)
 
