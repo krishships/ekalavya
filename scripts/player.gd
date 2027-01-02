@@ -260,8 +260,8 @@ func _physics_process(delta: float) -> void:
 		return
 
 	var dir := Input.get_axis("move_left", "move_right")
-	var jump_pressed := Input.is_action_just_pressed("jump") or (not drawing and Input.is_action_just_pressed("aim_up"))
-	var jump_down := Input.is_action_pressed("jump") or (not drawing and Input.is_action_pressed("aim_up"))
+	var jump_pressed := Input.is_action_just_pressed("jump")
+	var jump_down := Input.is_action_pressed("jump")
 	if jump_pressed:
 		_jump_buffer = 0.13
 	_jump_buffer = maxf(0.0, _jump_buffer - delta)
