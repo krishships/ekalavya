@@ -7,8 +7,21 @@ const RED := Color(0.78, 0.16, 0.12, 1)
 
 var p: CharacterBody2D
 var _tex: Texture2D
+var _grain: Texture2D
 var _tex_ready := false
 var t := 0.0
+
+
+func _tex_poly(pts: PackedVector2Array) -> void:
+	if _grain == null:
+		draw_colored_polygon(pts, INK)
+		return
+	var uvs := PackedVector2Array()
+	var cols := PackedColorArray()
+	for q in pts:
+		uvs.append(Vector2(q.x + 40.0, q.y + 70.0) / 64.0)
+		cols.append(INK)
+	draw_polygon(pts, cols, uvs, _grain)
 
 
 func _process(delta: float) -> void:
@@ -17,6 +30,8 @@ func _process(delta: float) -> void:
 		_tex_ready = true
 		if ResourceLoader.exists("res://assets/textures/brush_stroke_01.png"):
 			_tex = load("res://assets/textures/brush_stroke_01.png")
+		if ResourceLoader.exists("res://assets/textures/paper_grain.png"):
+			_grain = load("res://assets/textures/paper_grain.png")
 	queue_redraw()
 
 
@@ -123,14 +138,15 @@ func _draw() -> void:
 	Ink.limb(self, neck, elbow_b, hand_b, 5.0, 4.0)
 	Ink.limb(self, hip, knee_a, foot_a, 8.0, 5.0)
 	Ink.limb(self, hip, knee_b, foot_b, 8.0, 5.0)
-	# torso: chest to hip, plus the dhoti skirt
+	# torso: chest to hip, plus the dhoti skirt — filled with the paper grain
+	# so the ink has texture inside it, not a flat black shape
 	Ink.stroke(self, neck, hip, 13.0, 11.0)
-	draw_colored_polygon(PackedVector2Array([
+	_tex_poly(PackedVector2Array([
 		hip + Vector2(-6, -1), hip + Vector2(6, -1),
-		hip + Vector2(9, 9), hip + Vector2(-9, 9)]), INK)
+		hip + Vector2(9, 9), hip + Vector2(-9, 9)]))
 	Ink.limb(self, neck, elbow_f, hand_f, 5.0, 4.0)
 	# head + topknot
-	draw_colored_polygon(Ink.ellipse(head, 6.8, 7.4), INK)
+	_tex_poly(Ink.ellipse(head, 6.8, 7.4))
 	draw_circle(head + Vector2(-1.5, -8.5), 3.0, INK)
 	# a thin paper-white rim light on the leading edge, so the black shape reads
 	draw_arc(head, 6.2, -2.3, -0.4, 10, Color(0.98, 0.976, 0.96, 0.85), 1.6, true)
