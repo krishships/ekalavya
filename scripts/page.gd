@@ -197,6 +197,10 @@ func _ready() -> void:
 
 	player = preload("res://scripts/player.gd").new()
 	add_child(player)
+	var aim := preload("res://scripts/aim_line.gd").new()
+	aim.player = player
+	aim.z_index = 4
+	add_child(aim)
 	Kit.light(player, Vector2(0, -30), 120.0, Color(1.0, 0.88, 0.7), 0.5)
 	player.loosed.connect(_on_loosed)
 	player.hurt.connect(_on_hurt)

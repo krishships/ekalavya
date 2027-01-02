@@ -203,15 +203,13 @@ func _bow(delta: float, dir: float) -> void:
 	# --- aiming: mouse, touch assist, or up / down ---
 	var target := 0.0
 	var quick := 14.0
-	if mouse_draw:
+	if mouse_draw or touch_draw:
+		# pointer / touch drag aims in any direction, like a stick
 		var v := get_global_mouse_position() - (global_position + Vector2(0, -40))
 		if absf(v.x) > 2.0:
 			facing = int(signf(v.x))
 		target = clampf(atan2(v.y, absf(v.x)), -1.5, 1.3)
 		quick = 40.0
-	elif touch_draw and assist_target != Vector2.INF:
-		var v := assist_target - (global_position + Vector2(0, -40))
-		target = clampf(atan2(v.y, absf(v.x)), -1.5, 1.1)
 	else:
 		if dir != 0.0:
 			facing = int(signf(dir))
