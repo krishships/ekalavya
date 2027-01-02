@@ -132,8 +132,10 @@ func _big_button(text: String, pos: Vector2) -> Button:
 func _process(_delta: float) -> void:
 	if rotate:
 		var win := DisplayServer.window_get_size()
-		rotate.visible = win.y > win.x
-		rotate_bg.visible = rotate.visible
+		# on the web the canvas turns itself, so the blocking overlay stays off
+		var portrait := win.y > win.x and not OS.has_feature("web")
+		rotate.visible = portrait
+		rotate_bg.visible = portrait
 
 
 func _on_rotate() -> void:

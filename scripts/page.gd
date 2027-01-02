@@ -664,7 +664,7 @@ func _process(delta: float) -> void:
 		fps_label.text = "%d FPS" % Engine.get_frames_per_second()
 	if rotate_hint:
 		var win := DisplayServer.window_get_size()
-		rotate_hint.visible = win.y > win.x and _t < 8.0
+		rotate_hint.visible = win.y > win.x and _t < 8.0 and not OS.has_feature("web")
 
 	if player == null or _busy:
 		return
