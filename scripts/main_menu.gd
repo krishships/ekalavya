@@ -17,11 +17,10 @@ func _ready() -> void:
 	_sfx = AudioStreamPlayer.new()
 	add_child(_sfx)
 
-	var ink := Control.new()
-	ink.set_anchors_preset(Control.PRESET_FULL_RECT)
-	ink.set_script(load("res://scripts/ink_bg.gd"))
-	ink.mouse_filter = Control.MOUSE_FILTER_IGNORE
-	add_child(ink)
+	# painted sunset backdrop instead of the cream paper + halftone
+	var bd := preload("res://scripts/art/backdrop.gd").new()
+	add_child(bd)
+	bd.build("dusk", 7)
 
 	var burst := Control.new()
 	burst.set_anchors_preset(Control.PRESET_FULL_RECT)
@@ -37,7 +36,7 @@ func _ready() -> void:
 	title.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
 	title.add_theme_font_override("font", font)
 	title.add_theme_font_size_override("font_size", 52)
-	title.add_theme_color_override("font_color", Color(0.04, 0.04, 0.05, 1))
+	title.add_theme_color_override("font_color", Color("ffe8c2"))
 	add_child(title)
 
 	var sub := Label.new()
@@ -47,7 +46,7 @@ func _ready() -> void:
 	sub.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
 	sub.add_theme_font_override("font", font)
 	sub.add_theme_font_size_override("font_size", 11)
-	sub.add_theme_color_override("font_color", Color(0.4, 0.4, 0.43, 1))
+	sub.add_theme_color_override("font_color", Color("d9a066"))
 	add_child(sub)
 
 	var play := _big_button("PLAY", Vector2(220, 168))
@@ -75,7 +74,7 @@ func _ready() -> void:
 	foot.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
 	foot.add_theme_font_override("font", font)
 	foot.add_theme_font_size_override("font_size", 8)
-	foot.add_theme_color_override("font_color", Color(0.5, 0.5, 0.53, 1))
+	foot.add_theme_color_override("font_color", Color("c6b4ad"))
 	add_child(foot)
 
 	play.grab_focus()
@@ -83,7 +82,7 @@ func _ready() -> void:
 	_ready_auto_rotate()
 	rotate_bg = ColorRect.new()
 	rotate_bg.set_anchors_preset(Control.PRESET_FULL_RECT)
-	rotate_bg.color = Color(0.949, 0.937, 0.91, 1)
+	rotate_bg.color = Color("120b18")
 	rotate_bg.visible = false
 	rotate_bg.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	rotate_bg.z_index = 50
@@ -98,7 +97,7 @@ func _ready() -> void:
 	rotate.vertical_alignment = VERTICAL_ALIGNMENT_CENTER
 	rotate.add_theme_font_override("font", font)
 	rotate.add_theme_font_size_override("font_size", 16)
-	rotate.add_theme_color_override("font_color", Color(0.06, 0.06, 0.07, 1))
+	rotate.add_theme_color_override("font_color", Color("ffe8c2"))
 	rotate.visible = false
 	add_child(rotate)
 
@@ -111,21 +110,21 @@ func _big_button(text: String, pos: Vector2) -> Button:
 	b.add_theme_font_override("font", font)
 	b.add_theme_font_size_override("font_size", 16)
 	var normal := StyleBoxFlat.new()
-	normal.bg_color = Color(1, 1, 1, 1)
-	normal.border_color = Color(0.04, 0.04, 0.05, 1)
+	normal.bg_color = Color("1b1230")
+	normal.border_color = Color("f0a04b")
 	normal.set_border_width_all(3)
 	var hover := StyleBoxFlat.new()
-	hover.bg_color = Color(0.04, 0.04, 0.05, 1)
-	hover.border_color = Color(0.04, 0.04, 0.05, 1)
+	hover.bg_color = Color("f0a04b")
+	hover.border_color = Color("f0a04b")
 	hover.set_border_width_all(3)
 	b.add_theme_stylebox_override("normal", normal)
 	b.add_theme_stylebox_override("hover", hover)
 	b.add_theme_stylebox_override("pressed", hover)
 	b.add_theme_stylebox_override("focus", hover)
-	b.add_theme_color_override("font_color", Color(0.04, 0.04, 0.05, 1))
-	b.add_theme_color_override("font_hover_color", Color(0.95, 0.94, 0.91, 1))
-	b.add_theme_color_override("font_focus_color", Color(0.95, 0.94, 0.91, 1))
-	b.add_theme_color_override("font_pressed_color", Color(0.95, 0.94, 0.91, 1))
+	b.add_theme_color_override("font_color", Color("ffe8c2"))
+	b.add_theme_color_override("font_hover_color", Color("1b1230"))
+	b.add_theme_color_override("font_focus_color", Color("1b1230"))
+	b.add_theme_color_override("font_pressed_color", Color("1b1230"))
 	return b
 
 
