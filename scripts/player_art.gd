@@ -135,9 +135,9 @@ func _draw() -> void:
 	draw_colored_polygon(Ink.ellipse(Vector2(0, -1), 12.0, 2.5), Color(0.05, 0.05, 0.06, 0.16))
 
 	# far arm, then legs, torso, near arm, head
-	Ink.limb(self, neck, elbow_b, hand_b, 5.0, 4.0)
+	Ink.limb(self, neck, elbow_b, hand_b, 5.0, 4.0, Color(0.05, 0.05, 0.06, 0.58))
 	Ink.limb(self, hip, knee_a, foot_a, 8.0, 5.0)
-	Ink.limb(self, hip, knee_b, foot_b, 8.0, 5.0)
+	Ink.limb(self, hip, knee_b, foot_b, 8.0, 5.0, Color(0.05, 0.05, 0.06, 0.58))
 	# torso: chest to hip, plus the dhoti skirt — filled with the paper grain
 	# so the ink has texture inside it, not a flat black shape
 	Ink.stroke(self, neck, hip, 13.0, 11.0)
