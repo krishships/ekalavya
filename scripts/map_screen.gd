@@ -50,10 +50,10 @@ func _process(delta: float) -> void:
 
 func _draw() -> void:
 	# the map IS a manga page: paper, black gutters, one panel per screen
-	var PAPER := Color("f2e7cf")
-	var INK := Color("120d16")
-	var RED := Color("c8402a")
-	var GOLD := Color("a8732a")
+	var PAPER := Color("1b1230")
+	var INK := Color("ffe8c2")
+	var RED := Color("ff8a5c")
+	var GOLD := Color("f0a04b")
 
 	draw_rect(Rect2(0, 0, 640, 360), Color(0.03, 0.02, 0.04, 0.90), true)
 	var page := Rect2(26, 18, 588, 324)
@@ -86,17 +86,17 @@ func _draw() -> void:
 		var idx := base + k
 		var done: bool = idx < visited.size() and bool(visited[idx])
 		var here: bool = idx == current
-		draw_rect(r, Color("efe2c6") if not done else Color("e2d3b4"), true)
+		draw_rect(r, Color("2a1b3d") if not done else Color("f0a04b"), true)
 		draw_rect(r, INK, false, 2.5)
 		# the number, big in the corner
-		draw_string(font, Vector2(r.position.x + 8, r.position.y + 20), str(k + 1), HORIZONTAL_ALIGNMENT_LEFT, -1, 18, INK)
+		draw_string(font, Vector2(r.position.x + 8, r.position.y + 20), str(k + 1), HORIZONTAL_ALIGNMENT_LEFT, -1, 18, INK if not done else Color("1b1230"))
 		if here:
 			var g := 1.0 + sin(t * 4.0) * 1.2
 			draw_rect(r.grow(g), RED, false, 2.5)
 		var nm: String = "?"
 		if idx < names.size():
 			nm = String(names[idx]["name"])
-		draw_string(font, Vector2(r.position.x + 8, r.position.y + r.size.y - 12), nm, HORIZONTAL_ALIGNMENT_LEFT, -1, 9, INK)
+		draw_string(font, Vector2(r.position.x + 8, r.position.y + r.size.y - 12), nm, HORIZONTAL_ALIGNMENT_LEFT, -1, 9, INK if not done else Color("1b1230"))
 		if done:
 			draw_string(font, Vector2(r.position.x + r.size.x - 30, r.position.y + 20), "READ", HORIZONTAL_ALIGNMENT_LEFT, -1, 8, GOLD)
 
