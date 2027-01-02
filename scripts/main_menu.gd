@@ -80,15 +80,18 @@ func _ready() -> void:
 
 	play.grab_focus()
 
+	_ready_auto_rotate()
 	rotate_bg = ColorRect.new()
 	rotate_bg.set_anchors_preset(Control.PRESET_FULL_RECT)
 	rotate_bg.color = Color(0.949, 0.937, 0.91, 1)
 	rotate_bg.visible = false
+	rotate_bg.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	rotate_bg.z_index = 50
 	add_child(rotate_bg)
 
 	rotate = Label.new()
 	rotate.text = "ROTATE YOUR PHONE"
+	rotate.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	rotate.z_index = 51
 	rotate.set_anchors_preset(Control.PRESET_FULL_RECT)
 	rotate.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
@@ -137,6 +140,11 @@ func _on_rotate() -> void:
 	_sfx.stream = _tap
 	_sfx.play()
 	preload("res://scripts/web_rotate.gd").toggle()
+
+
+func _ready_auto_rotate() -> void:
+	if OS.has_feature("web") and DisplayServer.window_get_size().y > DisplayServer.window_get_size().x:
+		preload("res://scripts/web_rotate.gd").auto_landscape()
 
 
 func _on_play() -> void:
