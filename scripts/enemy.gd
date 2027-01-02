@@ -18,6 +18,7 @@ var _base_y := 0.0
 var _t := 0.0
 var _hurt_t := 0.0
 var _dead_t := 0.0
+var _grain: Texture2D
 var _base_scale := Vector2.ONE
 var _damage_scale_t := 0.0
 
@@ -43,6 +44,8 @@ func setup(x: float, y: float, l: float, r: float, k: String = "patrol") -> void
 
 
 func _ready() -> void:
+	if ResourceLoader.exists("res://assets/textures/paper_grain.png"):
+		_grain = load("res://assets/textures/paper_grain.png")
 	collision_layer = 0
 	collision_mask = 1
 	var cs := CollisionShape2D.new()
@@ -109,7 +112,15 @@ func _draw() -> void:
 		var a := TAU * float(i) / 18.0
 		var r := 1.0 + 0.10 * sin(a * 3.0 + _t * 3.0)
 		pts.append(c + Vector2(cos(a) * w * r, sin(a) * h * r))
-	draw_colored_polygon(pts, col)
+	if _grain and col == INK:
+		var uvs := PackedVector2Array()
+		var cols := PackedColorArray()
+		for q in pts:
+			uvs.append((q + Vector2(30, 30)) / 48.0)
+			cols.append(col)
+		draw_polygon(pts, cols, uvs, _grain)
+	else:
+		draw_colored_polygon(pts, col)
 
 	# two white eyes, looking where it walks
 	if kind == "hopper":
