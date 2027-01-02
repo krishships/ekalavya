@@ -6,6 +6,7 @@ const LIME := Color(0.72, 0.94, 0.42)
 const RED := Color(0.92, 0.42, 0.34)
 
 var player: CharacterBody2D
+var page: Node
 var t := 0.0
 
 
@@ -15,6 +16,15 @@ func _process(delta: float) -> void:
 
 
 func _draw() -> void:
+	# the arrow quiver: one icon per arrow left, top-left corner
+	if page != null:
+		var n: int = int(page.ammo)
+		var font: Font = load("res://assets/fonts/PixelOperator8-Bold.ttf")
+		for i in n:
+			var x: float = 22.0 + float(i) * 11.0
+			draw_line(Vector2(x, 34), Vector2(x, 22), Color("ffe8c2"), 1.6)
+			draw_colored_polygon(PackedVector2Array([Vector2(x, 18), Vector2(x - 3, 24), Vector2(x + 3, 24)]), Color("f0a04b"))
+		draw_string(font, Vector2(22, 48), "x%d" % n, HORIZONTAL_ALIGNMENT_LEFT, -1, 8, Color("c6b4ad"))
 	if player == null or not player.drawing:
 		return
 	var from: Vector2 = player.global_position + Vector2(0, -40)

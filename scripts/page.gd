@@ -114,6 +114,8 @@ var score := 0
 var chain := 0
 var deaths := 0
 var shots := 0
+var ammo := 6
+var _last_alive := 0
 var hits := 0
 var play_time := 0.0
 
@@ -199,6 +201,7 @@ func _ready() -> void:
 	add_child(player)
 	var aim := preload("res://scripts/aim_line.gd").new()
 	aim.player = player
+	aim.page = self
 	aim.z_index = 4
 	add_child(aim)
 	Kit.light(player, Vector2(0, -30), 120.0, Color(1.0, 0.88, 0.7), 0.5)
@@ -394,6 +397,9 @@ func _wipe(from: float, to: float, time: float) -> void:
 # ------------------------------------------------------------------ combat
 
 func _on_loosed(from: Vector2, vel: Vector2, grav: float, full: bool) -> void:
+	if ammo <= 0:
+		return
+	ammo -= 1
 	shots += 1
 	spawn_arrow(from, vel, grav, 0, full)
 	fx.ring(from, Color(1, 0.85, 0.5, 0.8), 18.0 if full else 9.0)
@@ -599,6 +605,13 @@ func _fell() -> void:
 
 
 func _process(delta: float) -> void:
+	var alive_now := 0
+	for f in enemies:
+		if is_instance_valid(f) and not f.dead:
+			alive_now += 1
+	if alive_now < _last_alive:
+		ammo = mini(ammo + 2, 12)   # a downed enemy returns two arrows
+	_last_alive = alive_now
 	var real := delta / maxf(0.05, Engine.time_scale)
 	_shake = maxf(0.0, _shake - real * 14.0)
 	_hurt_fx = maxf(0.0, _hurt_fx - real * 2.0)
