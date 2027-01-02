@@ -984,8 +984,8 @@ func _draw() -> void:
 	draw_rect(Rect2(0, 0, PANEL_W, PANEL_H), PAPER, true)
 
 	# three flat washes of distance behind everything: sky, far ridge, mist
-	draw_rect(Rect2(0, 0, PANEL_W, 120.0), Color(0.05, 0.05, 0.06, 0.035), true)
-	draw_rect(Rect2(0, 120.0, PANEL_W, 70.0), Color(0.05, 0.05, 0.06, 0.025), true)
+	draw_rect(Rect2(0, 0, PANEL_W, 120.0), Color(0.86, 0.74, 0.50, 0.22), true)
+	draw_rect(Rect2(0, 120.0, PANEL_W, 70.0), Color(0.62, 0.33, 0.20, 0.12), true)
 	draw_rect(Rect2(0, FLOOR_Y - 46.0, PANEL_W, 46.0), Color(0.98, 0.976, 0.96, 0.55), true)
 
 	# far hills and trees, faint
