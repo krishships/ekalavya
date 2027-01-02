@@ -57,8 +57,8 @@ func _ready() -> void:
 
 	var box := Panel.new()
 	var sb := StyleBoxFlat.new()
-	sb.bg_color = Color(0.97, 0.96, 0.94, 1)
-	sb.border_color = INK
+	sb.bg_color = Color("1b1230")
+	sb.border_color = Color("f0a04b")
 	sb.set_border_width_all(3)
 	box.add_theme_stylebox_override("panel", sb)
 	box.position = Vector2(30, 280)
@@ -71,7 +71,7 @@ func _ready() -> void:
 	cap.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
 	cap.add_theme_font_override("font", font)
 	cap.add_theme_font_size_override("font_size", 10)
-	cap.add_theme_color_override("font_color", Color(0.06, 0.06, 0.07, 1))
+	cap.add_theme_color_override("font_color", Color("ffe8c2"))
 	cap.text = ""
 	box.add_child(cap)
 
@@ -79,6 +79,7 @@ func _ready() -> void:
 	hint.text = "TAP / SPACE - NEXT      ESC - SKIP"
 	hint.position = Vector2(30, 344)
 	hint.add_theme_font_override("font", font)
+	hint.add_theme_color_override("font_color", Color("d9a066"))
 	hint.add_theme_font_size_override("font_size", 8)
 	hint.add_theme_color_override("font_color", Color(0.45, 0.45, 0.48, 1))
 	layer.add_child(hint)
