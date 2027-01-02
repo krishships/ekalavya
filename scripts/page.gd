@@ -519,8 +519,8 @@ func _physics_process(delta: float) -> void:
 	play_time += real
 	arrows = arrows.filter(func(a): return is_instance_valid(a) and not a.dead)
 	player.on_ice = PANELS[cur_panel]["ice"] and player.global_position.y > FLOOR_Y - 8.0
-	if player.touch_draw and player.drawing:
-		player.assist_target = _assist()
+	# no auto-aim: the shot goes exactly where the aim line points
+	player.assist_target = Vector2.INF
 
 	if _chest and player.global_position.distance_to(_chest.position + Vector2(0, 28)) < 36.0:
 		_take_bow()
