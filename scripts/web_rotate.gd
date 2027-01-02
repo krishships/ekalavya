@@ -43,16 +43,21 @@ static func toggle() -> void:
 		(function () {
 			var c = document.getElementById('canvas') || document.querySelector('canvas');
 			if (!c) { return; }
-			if (c.dataset.rot === '1') {
-				c.style.transform = '';
-				c.style.position = '';
-				c.style.width = '';
-				c.style.height = '';
-				c.style.left = '';
-				c.style.top = '';
+			if (document.documentElement.classList.contains('ek-rot')) {
+				document.documentElement.classList.remove('ek-rot');
 				c.dataset.rot = '0';
 				return;
 			}
+			var st = document.getElementById('ek-rot-style');
+			if (!st) {
+				st = document.createElement('style');
+				st.id = 'ek-rot-style';
+				st.textContent = 'html.ek-rot #canvas, html.ek-rot canvas { position: fixed !important; width: 100vh !important; height: 100vw !important; left: 50% !important; top: 50% !important; transform: translate(-50%, -50%) rotate(90deg) !important; transform-origin: center center !important; }';
+				document.head.appendChild(st);
+			}
+			document.documentElement.classList.add('ek-rot');
+			c.dataset.rot = '1';
+			return;
 			try {
 				if (screen.orientation && screen.orientation.lock) {
 					screen.orientation.lock('landscape');
