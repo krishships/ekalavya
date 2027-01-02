@@ -142,6 +142,7 @@ func _on_rotate() -> void:
 func _on_play() -> void:
 	_sfx.stream = _tap
 	_sfx.play()
+	preload("res://scripts/web_rotate.gd").auto_landscape()
 	get_tree().change_scene_to_file(PAGE)
 
 
