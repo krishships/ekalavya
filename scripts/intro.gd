@@ -42,6 +42,10 @@ func _ready() -> void:
 	_reveal.resize(PANELS.size())
 	_reveal.fill(0.0)
 
+	var bd := preload("res://scripts/art/backdrop.gd").new()
+	add_child(bd)
+	bd.build("dusk", 3)
+
 	camera = Camera2D.new()
 	camera.position = Vector2(PW * 0.5, PH * 0.5)
 	add_child(camera)
@@ -138,7 +142,7 @@ func _unhandled_input(event: InputEvent) -> void:
 
 
 func _draw() -> void:
-	draw_rect(Rect2(-200, -200, 4200, 900), Color(0.949, 0.937, 0.91, 1), true)
+	draw_rect(Rect2(-200, -200, 4200, 900), Color(0.07, 0.045, 0.094, 0.55), true)
 
 	for i in PANELS.size():
 		var x := float(PANELS[i]["x"])
@@ -146,7 +150,7 @@ func _draw() -> void:
 		# a panel slides in from the right as the camera reaches it
 		var k: float = _reveal[i]
 		draw_set_transform(Vector2(0, 0), 0.0, Vector2.ONE)
-		draw_rect(r, PAPER, true)
+		draw_rect(r, Color(0.09, 0.06, 0.13, 0.72), true)
 
 		draw_texture_rect(Ink.halftone(), Rect2(x + 8, 8, PW - 16, 96), true)
 
