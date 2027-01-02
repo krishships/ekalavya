@@ -20,17 +20,16 @@ static func auto_landscape() -> void:
 			} catch (e) {}
 			setTimeout(function () {
 				if (window.innerWidth >= window.innerHeight) { return; }
+				var st = document.getElementById('ek-rot-style');
+				if (!st) {
+					st = document.createElement('style');
+					st.id = 'ek-rot-style';
+					st.textContent = 'html.ek-rot #canvas, html.ek-rot canvas { position: fixed !important; width: 100vh !important; height: 100vw !important; left: 50% !important; top: 50% !important; transform: translate(-50%, -50%) rotate(90deg) !important; transform-origin: center center !important; }';
+					document.head.appendChild(st);
+				}
+				document.documentElement.classList.add('ek-rot');
 				var c = document.getElementById('canvas') || document.querySelector('canvas');
-				if (!c || c.dataset.rot === '1') { return; }
-				var w = window.innerWidth, h = window.innerHeight;
-				c.style.position = 'fixed';
-				c.style.width = h + 'px';
-				c.style.height = w + 'px';
-				c.style.left = ((w - h) / 2) + 'px';
-				c.style.top = ((h - w) / 2) + 'px';
-				c.style.transform = 'rotate(90deg)';
-				c.style.transformOrigin = 'center center';
-				c.dataset.rot = '1';
+				if (c) { c.dataset.rot = '1'; }
 			}, 500);
 		})();
 	""", true)
