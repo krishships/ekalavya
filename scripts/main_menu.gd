@@ -2,7 +2,7 @@ extends Control
 ## Manga paper menu. Big touch targets, pixel type, halftone behind.
 
 const PAGE := "res://scenes/Intro.tscn"
-const BUILD := "build 1.0 - 2027-01-01"
+const BUILD := "build 2.17 - 2027-01-02"
 
 var font: Font
 var _sfx: AudioStreamPlayer
@@ -50,28 +50,28 @@ func _ready() -> void:
 	sub.add_theme_color_override("font_color", Color(0.4, 0.4, 0.43, 1))
 	add_child(sub)
 
-	var play := _big_button("PLAY", Vector2(220, 168))
+	var play := _big_button("PLAY", Vector2(220, 150))
 	play.pressed.connect(_on_play)
 	add_child(play)
 
-	var credits := _big_button("CREDITS", Vector2(220, 226))
+	var credits := _big_button("CREDITS", Vector2(220, 206))
 	credits.pressed.connect(_on_credits)
 	add_child(credits)
 
 	if OS.has_feature("web"):
-		var rot := _big_button("ROTATE", Vector2(430, 284))
+		var rot := _big_button("ROTATE", Vector2(430, 262))
 		rot.size = Vector2(180, 48)
 		rot.pressed.connect(_on_rotate)
 		add_child(rot)
 
-	var settings := _big_button("SETTINGS", Vector2(220, 284))
+	var settings := _big_button("SETTINGS", Vector2(220, 262))
 	settings.pressed.connect(_on_settings)
 	add_child(settings)
 
 	var foot := Label.new()
-	foot.text = BUILD + "   -   ARROWS / A-D  MOVE   SPACE  JUMP   SHIFT  DASH   DOWN  SLIDE"
-	foot.position = Vector2(0, 342)
-	foot.size = Vector2(640, 16)
+	foot.text = BUILD + "   -   ARROWS  MOVE   SPACE  JUMP   SHIFT  DASH   DOWN  SLIDE"
+	foot.position = Vector2(0, 318)
+	foot.size = Vector2(640, 20)
 	foot.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
 	foot.add_theme_font_override("font", font)
 	foot.add_theme_font_size_override("font_size", 8)
